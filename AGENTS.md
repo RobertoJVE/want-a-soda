@@ -20,9 +20,9 @@ El repositorio tiene dos tipos de contenido que **no se deben mezclar**:
 - **Mundo:** una colonia salvadoreña, con el tono de humor negro del meme "¿Querés gaseosa?".
 - **Protagonista:** Amado Neftalí, vigilante nocturno.
 - **Antagonistas:** fiesteros y borrachos (enemigos básicos), peligros mayores de la noche
-  (enemigos medianos y mini jefes), y el CEO de Salva Cola como jefe final.
+  (enemigos medianos y mini jefes), y el CIO de Salva Cola como jefe final.
 - **Objeto especial:** la Escopeta, arma inicial e icónica del protagonista.
-- **Problema a resolver:** proteger a los vecinos de la colonia y derrotar al CEO de Salva
+- **Problema a resolver:** proteger a los vecinos de la colonia y derrotar al CIO de Salva
   Cola para liberarse de la gaseosa.
 ## Stack técnico
  
