@@ -4,7 +4,7 @@
 
 ## Convenciones
 
-Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/XP en enteros no negativos e IDs de catálogo en `StringName`. `run_id` es un `String` con formato `run-<seed>-<contador>`; los IDs monotónicos enteros corresponden a instancias como `enemy_instance_id` y `pickup_id`. `run_id` identifica una partida y acompaña eventos globales. Ninguna señal transfiere propiedad de un Node que va a liberarse.
+Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/XP en enteros no negativos e IDs de catálogo en `StringName`. `run_id` es un `String` con formato `run-<seed>-<sesión>-<contador>`; los IDs monotónicos enteros corresponden a instancias como `enemy_instance_id` y `pickup_id`. `run_id` identifica una partida y acompaña eventos globales. Ninguna señal transfiere propiedad de un Node que va a liberarse.
 
 `OpResult = {ok: bool, code: StringName, message: String, value: Variant}`. C02 lo representa con la clase `scripts/core/op_result.gd`; conserva esos cuatro campos. Códigos: `OK`, `INVALID_ARGUMENT`, `UNKNOWN_ID`, `CAPACITY_REACHED`, `ALREADY_OWNED`, `MAX_LEVEL`, `INVALID_STATE`, `STALE_OFFER`, `EMPTY`, `INVALID_DATA`, `IO_ERROR`. Fallar deja el estado igual. Las consultas no cambian datos. Los getters de inventario/estado devuelven copias de lectura.
 
@@ -12,7 +12,7 @@ Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/X
 
 | Sistema / dueño | Entradas y métodos públicos | Salidas / reglas |
 |---|---|---|
-| GameManager / Carlos | `start_run(config, seed)`, `complete_initialization()`, `request_pause()`, `resume()`, `request_menu()`, `restart_run(seed=-1)`, `queue_terminal(reason)`, `advance_frame(delta_s)` | OpResult; `config` contiene `wave_id`, `map_id` y `balance_version`; solo una transición terminal por `advance_frame`; `get_run_view()` devuelve una copia de run_id/lifecycle/encounter/tiempo/resultado |
+| GameManager / Carlos | `finish_boot(catalog_valid)`, `start_run(config, seed)`, `complete_initialization()`, `request_pause()`, `resume()`, `request_menu()`, `restart_run(seed=-1)`, `queue_terminal(reason)`, `advance_frame(delta_s)`, `finalize_summary(summary)` | OpResult; `config` contiene `wave_id`, `map_id` y `balance_version`; BOOT solo abre MENU tras catálogo válido; solo una transición terminal por `advance_frame`; `finalize_summary` valida el `run_id` y emite `run_finished` una vez; `get_run_view()` devuelve una copia de run_id/lifecycle/encounter/tiempo/resultado |
 | DataCatalog / Carlos | `load_and_validate()`, `get_weapon(id)`, `get_passive(id)`, `get_enemy(id)`, `list_items_sorted()` | OpResult o definición opcional; IDs ausentes no crean objetos; carga inválida impide empezar |
 | HealthComponent / Guillermo | `apply_damage(amount, source_id)`, `heal(amount)`, `set_max_health(max)` | Daño aplicado/curación efectiva; una muerte; clamps `0..max`; muerto ignora daño/curación |
 | Player adaptador / Guillermo | `recibir_dano(amount)`, `ganar_xp(amount)` | Delegan temporalmente a Health/XP sin variables duplicadas |
@@ -66,7 +66,7 @@ signal run_finished(run_id: String, result: StringName, summary: Dictionary)
 | xp_changed / levels_gained | XPSystem | HUD / LevelUpSystem | UI modificando el nivel |
 | inventory_changed | InventorySystem | GameRun coordina StatsResolver → WeaponController/Health → HUD | Cada arma leyendo/modificando la misma Resource |
 | player_died | HealthComponent | GameManager para resolución terminal | Reiniciar escena dentro del callback de colisión |
-| boss_spawned / boss_died | EnemySpawner / Enemy | GameManager, WorldState, HUD | Dos sistemas decidiendo victoria |
+| boss_spawned / boss_died | EnemySpawner / Enemy | GameManager, WorldState, HUD | Duplicar un spawn, reiniciar el plazo del CIO o dejar que una muerte tardía cambie el encuentro activo |
 | mission_completed | MissionSystem | UI/ProfileStore; MissionSystem ordena recompensa a un único servicio | Dos listeners entregando la misma curación |
 | run_finished | GameManager | Summary, ProfileStore, métricas | Guardar el mismo resultado desde UI y GameManager |
 
@@ -97,7 +97,7 @@ sequenceDiagram
  L->>L: Consumir una elección, siguiente o reanudar
 ```
 
-GameManager resuelve primero cualquier evento terminal del frame; si lo hay descarta aperturas de menú pendientes. No se emite `inventory_changed` antes de terminar validación. La revisión del inventario aumenta una vez por commit exitoso; una oferta registra la revisión con que fue generada. Si cambia antes de confirmar, se rechaza `STALE_OFFER` y se regenera sin consumir elección.
+GameManager recoge los eventos ya emitidos en el frame y resuelve como máximo un terminal al cerrarlo; muerte del jugador > plazo del CIO > victoria del CIO. Si hay terminal, descarta aperturas de menú pendientes. Un spawn/muerte de jefe lleva `run_id` e ID de instancia; se ignoran eventos de otra partida y un spawn repetido no reinicia el plazo. No se emite `inventory_changed` antes de terminar validación. La revisión del inventario aumenta una vez por commit exitoso; una oferta registra la revisión con que fue generada. Si cambia antes de confirmar, se rechaza `STALE_OFFER` y se regenera sin consumir elección.
 
 ## Transacción de build y Undo
 

@@ -26,8 +26,9 @@
 | DD-020 | 80 h por integrante incluyendo QA/revisión/reserva | Equidad por esfuerzo y resultado, pendiente disponibilidad | Roberto |
 | DD-021 | Calendario/rúbrica del v1 pendientes de fuente primaria | Syllabus no localizado; no certificar semanas ni pesos | Roberto |
 | DD-022 | README CP1 queda histórico y se acompaña de fe de erratas | No reescribir retroactivamente lo entregado | Roberto |
-| DD-023 | C02 usa RunState puro con reloj inyectable y GameManager delgado | Permite probar lifecycle, pausa, reinicio y cierre de frame sin escena ni autoload; la integración de AppRoot queda pendiente de Guillermo | Carlos, 16 sep 2026 |
-| DD-024 | run_id es String y terminales usan prioridad explícita | Alinea snapshots/señales con el perfil; muerte de jugador > plazo del CIO > victoria del CIO en el mismo frame | Carlos, 16 sep 2026 |
+| DD-023 | C02 usa RunState puro con reloj inyectable y GameManager delgado | BOOT solo pasa a MENU después de validar catálogo; RUN_INIT pasa a RUNNING cuando el coordinador confirma sistemas; permite probar lifecycle sin escena ni autoload | Carlos, 16 sep 2026 |
+| DD-024 | run_id es String y terminales usan prioridad explícita | El ID incorpora seed, proceso y contador; muerte de jugador > plazo del CIO > victoria del CIO en el mismo frame | Carlos, 16 sep 2026 |
+| DD-025 | El CIO se identifica por run_id e ID de instancia y el resumen se finaliza una vez | Un spawn repetido no reinicia los 90 s; una muerte tardía no altera otro encuentro; GameManager recibe el snapshot antes de emitir run_finished | Carlos, 16 sep 2026 |
 
 ## Procedimiento para cambiar una decisión
 
