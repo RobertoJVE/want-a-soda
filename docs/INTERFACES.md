@@ -4,15 +4,15 @@
 
 ## Convenciones
 
-Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/XP en enteros no negativos, IDs de catálogo en `StringName`, ID de ejecución en `int` monotónico por partida. `run_id` identifica una partida y acompaña eventos globales. Ninguna señal transfiere propiedad de un Node que va a liberarse.
+Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/XP en enteros no negativos e IDs de catálogo en `StringName`. `run_id` es un `String` con formato `run-<seed>-<contador>`; los IDs monotónicos enteros corresponden a instancias como `enemy_instance_id` y `pickup_id`. `run_id` identifica una partida y acompaña eventos globales. Ninguna señal transfiere propiedad de un Node que va a liberarse.
 
-`OpResult = {ok: bool, code: StringName, message: String, value: Variant}`. Códigos: `OK`, `INVALID_ARGUMENT`, `UNKNOWN_ID`, `CAPACITY_REACHED`, `ALREADY_OWNED`, `MAX_LEVEL`, `INVALID_STATE`, `STALE_OFFER`, `EMPTY`, `INVALID_DATA`, `IO_ERROR`. Fallar deja el estado igual. Las consultas no cambian datos. Los getters de inventario/estado devuelven copias de lectura.
+`OpResult = {ok: bool, code: StringName, message: String, value: Variant}`. C02 lo representa con la clase `scripts/core/op_result.gd`; conserva esos cuatro campos. Códigos: `OK`, `INVALID_ARGUMENT`, `UNKNOWN_ID`, `CAPACITY_REACHED`, `ALREADY_OWNED`, `MAX_LEVEL`, `INVALID_STATE`, `STALE_OFFER`, `EMPTY`, `INVALID_DATA`, `IO_ERROR`. Fallar deja el estado igual. Las consultas no cambian datos. Los getters de inventario/estado devuelven copias de lectura.
 
 ## APIs de sistemas
 
 | Sistema / dueño | Entradas y métodos públicos | Salidas / reglas |
 |---|---|---|
-| GameManager / Carlos | `start_run(config, seed)`, `request_pause()`, `resume()`, `request_menu()`, `queue_terminal(reason)` | OpResult; solo una transición por cierre de frame; `get_run_view()` devuelve run_id/lifecycle/encounter/tiempo |
+| GameManager / Carlos | `start_run(config, seed)`, `complete_initialization()`, `request_pause()`, `resume()`, `request_menu()`, `restart_run(seed=-1)`, `queue_terminal(reason)`, `advance_frame(delta_s)` | OpResult; `config` contiene `wave_id`, `map_id` y `balance_version`; solo una transición terminal por `advance_frame`; `get_run_view()` devuelve una copia de run_id/lifecycle/encounter/tiempo/resultado |
 | DataCatalog / Carlos | `load_and_validate()`, `get_weapon(id)`, `get_passive(id)`, `get_enemy(id)`, `list_items_sorted()` | OpResult o definición opcional; IDs ausentes no crean objetos; carga inválida impide empezar |
 | HealthComponent / Guillermo | `apply_damage(amount, source_id)`, `heal(amount)`, `set_max_health(max)` | Daño aplicado/curación efectiva; una muerte; clamps `0..max`; muerto ignora daño/curación |
 | Player adaptador / Guillermo | `recibir_dano(amount)`, `ganar_xp(amount)` | Delegan temporalmente a Health/XP sin variables duplicadas |
