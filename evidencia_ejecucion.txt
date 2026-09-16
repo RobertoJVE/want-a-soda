@@ -1,0 +1,64 @@
+
+=== WANT A SODA? AMADO Y PELIGROSO ===
+
+=== INVENTARIO INICIAL ===
+Agregaste: Escopeta
+Agregaste: Taser
+Agregaste: Garrafón de Agua
+Agregaste: Rancheras / Corridos Tumbados
+Agregaste: Botas de vigilante Timberlan
+
+--- INVENTARIO ---
+[0] Escopeta - Arma
+[1] Taser - Arma
+[2] Garrafón de Agua - Arma
+[3] Rancheras / Corridos Tumbados - Pasivo
+[4] Botas de vigilante Timberlan - Pasivo
+------------------
+Armas: 3/5
+Pasivos: 2/5
+Total: 5/10
+
+=== BUSCAR OBJETO ===
+Posición del Taser: 1
+
+=== USAR OBJETO ===
+Usaste: Garrafón de Agua
+
+--- INVENTARIO ---
+[0] Escopeta - Arma
+[1] Taser - Arma
+[2] Rancheras / Corridos Tumbados - Pasivo
+[3] Botas de vigilante Timberlan - Pasivo
+------------------
+Armas: 2/5
+Pasivos: 2/5
+Total: 4/10
+
+=== SOLTAR OBJETO ===
+Soltaste: Botas de vigilante Timberlan
+
+--- INVENTARIO ---
+[0] Escopeta - Arma
+[1] Taser - Arma
+[2] Rancheras / Corridos Tumbados - Pasivo
+------------------
+Armas: 2/5
+Pasivos: 1/5
+Total: 3/10
+
+=== REEMPLAZAR OBJETO ===
+Soltaste: Taser
+Agregaste: Machete
+
+--- INVENTARIO ---
+[0] Escopeta - Arma
+[1] Rancheras / Corridos Tumbados - Pasivo
+[2] Machete - Arma
+------------------
+Armas: 2/5
+Pasivos: 1/5
+Total: 3/10
+
+=== OBJETOS ÚNICOS ===
+['Escopeta', 'Rancheras / Corridos Tumbados', 'Machete']
