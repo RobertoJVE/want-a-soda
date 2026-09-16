@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://cn3leyhok70d0"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_aou4a"]
+
+[node name="HUD" type="CanvasLayer" unique_id=1706278198]
+
+[node name="BarraXP" type="ProgressBar" parent="." unique_id=615468905]
+offset_right = 1152.0
+offset_bottom = 45.0
+
+[node name="TextoNivel" type="Label" parent="." unique_id=498905321]
+offset_right = 286.0
+offset_bottom = 43.0
+label_settings = SubResource("LabelSettings_aou4a")
