@@ -230,5 +230,52 @@
         }
       ]
     }
+  ],
+  "enemies": [
+    {
+      "id": "enemy_basic",
+      "display_name": "Gordo Bolito",
+      "kind": "basic",
+      "max_health": 15,
+      "contact_damage": 2,
+      "move_speed_px_s": 150,
+      "contact_cooldown_s": 1.0,
+      "xp_reward": 1,
+      "scene_path": "res://enemigo(gordo_bolito).tscn",
+      "behavior_id": "chase"
+    },
+    {
+      "id": "enemy_medium",
+      "display_name": "Matón nocturno",
+      "kind": "medium",
+      "max_health": 50,
+      "contact_damage": 6,
+      "move_speed_px_s": 110,
+      "contact_cooldown_s": 1.0,
+      "xp_reward": 5,
+      "behavior_id": "chase"
+    },
+    {
+      "id": "miniboss",
+      "display_name": "Encargado de la cuadra",
+      "kind": "miniboss",
+      "max_health": 250,
+      "contact_damage": 10,
+      "move_speed_px_s": 95,
+      "contact_cooldown_s": 1.0,
+      "xp_reward": 20,
+      "behavior_id": "charge"
+    },
+    {
+      "id": "boss_cio",
+      "display_name": "CIO de Salva Cola",
+      "kind": "final_boss",
+      "max_health": 700,
+      "contact_damage": 12,
+      "move_speed_px_s": 80,
+      "contact_cooldown_s": 1.0,
+      "xp_reward": 0,
+      "behavior_id": "radial_boss"
+    }
   ]
 }
