@@ -13,7 +13,7 @@ Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/X
 | Sistema / dueño | Entradas y métodos públicos | Salidas / reglas |
 |---|---|---|
 | GameManager / Carlos | `start_run(config, seed)`, `request_pause()`, `resume()`, `request_menu()`, `queue_terminal(reason)` | OpResult; solo una transición por cierre de frame; `get_run_view()` devuelve run_id/lifecycle/encounter/tiempo |
-| DataCatalog / Carlos | `load_and_validate()`, `get_weapon(id)`, `get_passive(id)`, `get_enemy(id)`, `list_items_sorted()` | OpResult o definición opcional; IDs ausentes no crean objetos; carga inválida impide empezar |
+| DataCatalog / Carlos | `load_and_validate()`, `load_from_dict(data, source_name)`, `get_weapon(id)`, `get_passive(id)`, `get_enemy(id)`, `list_items_sorted()` | `load_and_validate()` lee Resources `.tres`; `load_from_dict()` recibe fixtures en pruebas. Ambos validan antes de reemplazar índices; devuelven la forma de OpResult y errores `{source,path,value,rule}`. Getters entregan copias o null; equipables se listan por ID |
 | HealthComponent / Guillermo | `apply_damage(amount, source_id)`, `heal(amount)`, `set_max_health(max)` | Daño aplicado/curación efectiva; una muerte; clamps `0..max`; muerto ignora daño/curación |
 | Player adaptador / Guillermo | `recibir_dano(amount)`, `ganar_xp(amount)` | Delegan temporalmente a Health/XP sin variables duplicadas |
 | InventorySystem / Carlos | `reset()`, `try_add(item_id)`, `try_upgrade(item_id)`, `try_replace(old_id,new_id)`, `snapshot()`, `restore(snapshot)` | OpResult; categorías se resuelven por catálogo; empieza con shotgun L1; replace solo debug/herramienta |
