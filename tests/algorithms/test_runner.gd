@@ -1,9 +1,11 @@
 extends SceneTree
 
 ## Runner de pruebas J03 — Javier Guzmán
-## Ejecuta todos los casos de prueba de los algoritmos y reporta resultados.
+## Ejecuta los casos de prueba de algoritmos y sistemas aislados.
 ## Salida: 0 si todo pasa, 1 si alguna prueba falla.
 ## Uso desde consola: godot --headless --script tests/algorithms/test_runner.gd
+
+const C02RunStateTestScript = preload("res://tests/systems/c02_run_state_test.gd")
 
 var _passed: int = 0
 var _failed: int = 0
@@ -16,6 +18,7 @@ func _init():
 
 	_run_suite_spawn_queue()
 	_run_suite_action_history_stack()
+	_run_suite_c02_run_state()
 
 	_report_final()
 
@@ -100,6 +103,19 @@ func _run_suite_action_history_stack() -> void:
 	# T09: Clear
 	s.clear()
 	_assert("T09 Clear: is_empty=true tras clear",           s.is_empty())
+	print("")
+
+# ─────────────────────────────────────────────
+# SUITE 3: C02 RunState y GameManager
+# ─────────────────────────────────────────────
+func _run_suite_c02_run_state() -> void:
+	print("🎮 C02 RunState")
+	var failures: Array = C02RunStateTestScript.run_all()
+	if failures.is_empty():
+		_assert("C02: ciclo, reinicio, terminales y CIO", true)
+	else:
+		for failure in failures:
+			_assert("C02: " + str(failure), false)
 	print("")
 
 # ─────────────────────────────────────────────
