@@ -44,6 +44,7 @@ var _result: StringName = &""
 var _pending_terminal: StringName = &""
 var _boss_spawn_time_s := -1.0
 var _active_boss_instance_id := -1
+var _retired_miniboss_instance_id := -1
 
 func _init(clock: RefCounted = null, catalog_ready: bool = false) -> void:
 	_clock = clock if clock != null else FakeClockScript.new()
@@ -98,6 +99,7 @@ func request_menu() -> OpResult:
 	_pending_terminal = &""
 	_boss_spawn_time_s = -1.0
 	_active_boss_instance_id = -1
+	_retired_miniboss_instance_id = -1
 	_set_lifecycle(Lifecycle.MENU)
 	return OpResult.success(get_run_view())
 
@@ -169,8 +171,8 @@ func notify_boss_spawned(kind: StringName, boss_instance_id: int, source_run_id:
 		if _encounter != Encounter.NORMAL:
 			return OpResult.failure(&"INVALID_STATE", "Ya existe otro encuentro activo.")
 		_active_boss_instance_id = boss_instance_id
-		_set_encounter(Encounter.FINAL_BOSS)
 		_boss_spawn_time_s = _clock.get_elapsed_s()
+		_set_encounter(Encounter.FINAL_BOSS)
 		return OpResult.success(get_run_view())
 	return OpResult.failure(&"INVALID_ARGUMENT", "Tipo de jefe desconocido.")
 
@@ -182,12 +184,30 @@ func notify_boss_died(kind: StringName, boss_instance_id: int, source_run_id: St
 	if boss_instance_id != _active_boss_instance_id:
 		return OpResult.failure(&"INVALID_STATE", "La instancia no corresponde al jefe activo.")
 	if kind == &"miniboss" and _encounter == Encounter.MINI_BOSS:
+		_retired_miniboss_instance_id = boss_instance_id
 		_active_boss_instance_id = -1
 		_set_encounter(Encounter.NORMAL)
 		return OpResult.success(get_run_view())
 	if kind == &"final_boss" and _encounter == Encounter.FINAL_BOSS:
 		return queue_terminal(TERMINAL_VICTORY_BOSS_DEAD)
 	return OpResult.failure(&"INVALID_STATE", "El jefe indicado no es el encuentro activo.")
+
+## Limpieza administrativa: no representa una muerte ni decide una victoria.
+func notify_boss_despawned(kind: StringName, boss_instance_id: int, source_run_id: String = "") -> OpResult:
+	if not source_run_id.is_empty() and source_run_id != _run_id:
+		return OpResult.success({"ignored": true}, "Despawn de una partida anterior ignorado.")
+	if _lifecycle != Lifecycle.RUNNING:
+		return OpResult.failure(&"INVALID_STATE", "La limpieza del encuentro requiere RUNNING.")
+	if kind != &"miniboss" or boss_instance_id < 0:
+		return OpResult.failure(&"INVALID_ARGUMENT", "Solo se retira administrativamente el mini jefe con una instancia válida.")
+	if boss_instance_id == _retired_miniboss_instance_id:
+		return OpResult.success({"ignored": true}, "Despawn duplicado del mini jefe ignorado.")
+	if _encounter != Encounter.MINI_BOSS or boss_instance_id != _active_boss_instance_id:
+		return OpResult.failure(&"INVALID_STATE", "La instancia no corresponde al mini jefe activo.")
+	_retired_miniboss_instance_id = boss_instance_id
+	_active_boss_instance_id = -1
+	_set_encounter(Encounter.NORMAL)
+	return OpResult.success(get_run_view())
 
 func _begin_run(config: Dictionary, seed: int) -> void:
 	_run_number += 1
@@ -200,7 +220,17 @@ func _begin_run(config: Dictionary, seed: int) -> void:
 	_pending_terminal = &""
 	_boss_spawn_time_s = -1.0
 	_active_boss_instance_id = -1
+	_retired_miniboss_instance_id = -1
 	_set_lifecycle(Lifecycle.RUN_INIT)
+
+func get_summary_context() -> Dictionary:
+	return {
+		"run_id": _run_id,
+		"seed": _seed,
+		"balance_version": _config.get("balance_version", ""),
+		"result": _result,
+		"duration_s": _clock.get_elapsed_s(),
+	}.duplicate(true)
 
 func get_run_view() -> Dictionary:
 	return {

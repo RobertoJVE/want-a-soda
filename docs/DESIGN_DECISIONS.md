@@ -29,6 +29,8 @@
 | DD-023 | C02 usa RunState puro con reloj inyectable y GameManager delgado | BOOT solo pasa a MENU después de validar catálogo; RUN_INIT pasa a RUNNING cuando el coordinador confirma sistemas; permite probar lifecycle sin escena ni autoload | Carlos, 16 sep 2026 |
 | DD-024 | run_id es String y terminales usan prioridad explícita | El ID incorpora seed, proceso y contador; muerte de jugador > plazo del CIO > victoria del CIO en el mismo frame | Carlos, 16 sep 2026 |
 | DD-025 | El CIO se identifica por run_id e ID de instancia y el resumen se finaliza una vez | Un spawn repetido no reinicia los 90 s; una muerte tardía no altera otro encuentro; GameManager recibe el snapshot antes de emitir run_finished | Carlos, 16 sep 2026 |
+| DD-026 | Propuesta de ajuste C02: avance, productores y cierre terminal son fases separadas | Cierre automático posterior a nodos/timers; tick manual equivalente; un reset invalida cierres viejos | Codex a petición de Roberto; pendiente revisión de Carlos |
+| DD-027 | Propuesta de ajuste C02: retirada administrativa del mini jefe y validación completa de RunSummary | Permite entrada del CIO sin simular muerte; un resumen inválido no consume finalización; reloj de CIO listo antes de notificar | Codex a petición de Roberto; pendiente revisión de Carlos y René para integración de jefes |
 
 ## Procedimiento para cambiar una decisión
 
