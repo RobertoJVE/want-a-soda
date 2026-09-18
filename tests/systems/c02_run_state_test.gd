@@ -16,6 +16,10 @@ static func run_all() -> Array:
 	_test_split_frame_terminal(failures)
 	_test_administrative_miniboss_cleanup(failures)
 	_test_summary_validation_and_retry(failures)
+	_test_complete_terminal_priority(failures)
+	_test_terminal_callback_identity(failures)
+	_test_summary_callback_new_run(failures)
+	_test_initialization_callback_identity(failures)
 	return failures
 
 static func _test_lifecycle_and_clock(failures: Array) -> void:
@@ -206,6 +210,132 @@ static func _test_summary_validation_and_retry(failures: Array) -> void:
 	valid["build"]["weapons"][0]["level"] = 5
 	_expect(emitted.size() == 1 and emitted[0]["build"]["weapons"][0]["level"] == 1, "El payload final no comparte el build del caller.", failures)
 	_expect(not manager.finalize_summary(_valid_summary(manager, 61)).ok, "No permite una segunda finalización.", failures)
+	manager.free()
+
+static func _test_complete_terminal_priority(failures: Array) -> void:
+	var death := RunStateScript.TERMINAL_DEFEAT_PLAYER_DEAD
+	var timeout := RunStateScript.TERMINAL_DEFEAT_BOSS_TIMEOUT
+	var victory := RunStateScript.TERMINAL_VICTORY_BOSS_DEAD
+	var orders: Array = [
+		[victory, timeout], [timeout, victory],
+		[timeout, death], [death, timeout],
+		[death, timeout, victory], [death, victory, timeout],
+		[timeout, death, victory], [timeout, victory, death],
+		[victory, death, timeout], [victory, timeout, death],
+	]
+	for reasons in orders:
+		var manager = GameManagerScript.new(FakeClockScript.new(), true)
+		manager.start_run(_valid_config(), 72)
+		manager.complete_initialization()
+		var events: Array = []
+		manager.terminal_resolved.connect(func(id: String, result: StringName): events.append([id, result]))
+		var expected: StringName = death if reasons.has(death) else timeout
+		var pending: StringName = &""
+		for reason in reasons:
+			var queued = manager.queue_terminal(reason)
+			_expect(queued.ok, "Acepta cada terminal antes del cierre.", failures)
+			pending = queued.value.get("pending_reason", &"")
+		_expect(pending == expected, "Prioridad completa independiente del orden de llegada.", failures)
+		var resolved = manager.advance_frame(0.0)
+		_expect(resolved.ok and resolved.value.get("resolved", false), "Resuelve la prioridad acumulada.", failures)
+		_expect(manager.get_run_view()["lifecycle"] == RunStateScript.Lifecycle.DEFEAT, "Muerte/timeout vencen a victoria.", failures)
+		manager.advance_frame(0.0)
+		_expect(events.size() == 1, "Emite exactamente un terminal tras dos cierres.", failures)
+		manager.free()
+	# Timeout real del reloj y muerte del CIO recogidos en el mismo frame.
+	var manager = GameManagerScript.new(FakeClockScript.new(), true)
+	manager.start_run(_valid_config(), 73)
+	manager.complete_initialization()
+	manager.notify_boss_spawned(&"final_boss", 730)
+	_expect(manager.begin_frame(90.0).ok, "Reloj alcanza el timeout sin cerrar el frame.", failures)
+	var boss_dead = manager.notify_boss_died(&"final_boss", 730)
+	_expect(boss_dead.ok and boss_dead.value.get("pending_reason", &"") == timeout, "Timeout real vence a muerte del CIO del mismo frame.", failures)
+	manager.close_frame()
+	_expect(manager.get_run_view()["lifecycle"] == RunStateScript.Lifecycle.DEFEAT, "QA-22: timeout termina en derrota.", failures)
+	manager.free()
+	# QA-22: CIO correcto muerto antes del plazo, jugador vivo.
+	manager = GameManagerScript.new(FakeClockScript.new(), true)
+	manager.start_run(_valid_config(), 74)
+	manager.complete_initialization()
+	var run_id: String = manager.get_run_view()["run_id"]
+	var victories: Array = []
+	manager.terminal_resolved.connect(func(id: String, result: StringName): victories.append([id, result]))
+	manager.notify_boss_spawned(&"final_boss", 740, run_id)
+	manager.begin_frame(89.0)
+	_expect(manager.notify_boss_died(&"final_boss", 740, run_id).ok, "Acepta muerte del CIO correcto.", failures)
+	_expect(manager.get_run_view()["lifecycle"] == RunStateScript.Lifecycle.RUNNING, "Victoria espera al cierre del frame.", failures)
+	manager.close_frame()
+	manager.advance_frame(0.0)
+	_expect(manager.get_run_view()["lifecycle"] == RunStateScript.Lifecycle.VICTORY, "QA-22: CIO muerto con jugador vivo produce victoria.", failures)
+	_expect(victories == [[run_id, &"victory"]], "Publica una única victoria del run correcto.", failures)
+	manager.free()
+
+static func _test_terminal_callback_identity(failures: Array) -> void:
+	for return_to_menu in [false, true]:
+		var manager = GameManagerScript.new(FakeClockScript.new(), true)
+		manager.start_run(_valid_config(), 81)
+		manager.complete_initialization()
+		var old_run_id: String = manager.get_run_view()["run_id"]
+		var terminal_events: Array = []
+		manager.terminal_resolved.connect(func(id: String, result: StringName): terminal_events.append([id, result]))
+		manager.run_state_changed.connect(func(_id: String, lifecycle: int):
+			if lifecycle == RunStateScript.Lifecycle.DEFEAT:
+				if return_to_menu:
+					manager.request_menu()
+				else:
+					manager.restart_run(82)
+					manager.complete_initialization()
+		)
+		manager.queue_terminal(RunStateScript.TERMINAL_DEFEAT_PLAYER_DEAD, old_run_id)
+		var resolved = manager.advance_frame(0.0)
+		_expect(resolved.ok and resolved.value.get("resolved", false), "Resuelve aunque el listener cambie de run.", failures)
+		_expect(terminal_events == [[old_run_id, &"defeat"]], "Callback de lifecycle no cambia la identidad del terminal anterior.", failures)
+		var expected: int = RunStateScript.Lifecycle.MENU if return_to_menu else RunStateScript.Lifecycle.RUNNING
+		_expect(manager.get_run_view()["lifecycle"] == expected, "Terminal viejo no sobrescribe MENU ni la run nueva.", failures)
+		manager.advance_frame(0.0)
+		_expect(terminal_events.size() == 1, "La transición anterior no se vuelve a emitir.", failures)
+		manager.free()
+
+static func _test_summary_callback_new_run(failures: Array) -> void:
+	var manager = GameManagerScript.new(FakeClockScript.new(), true)
+	manager.start_run(_valid_config(), 91)
+	manager.complete_initialization()
+	var first_id: String = manager.get_run_view()["run_id"]
+	var observations := {"started_next": false}
+	var finished: Array = []
+	manager.run_finished.connect(func(id: String, _result: StringName, _summary: Dictionary): finished.append(id))
+	manager.run_state_changed.connect(func(_id: String, lifecycle: int):
+		if lifecycle == RunStateScript.Lifecycle.SUMMARY and not observations["started_next"]:
+			observations["started_next"] = true
+			manager.start_run(_valid_config(), 92)
+			manager.complete_initialization()
+	)
+	manager.queue_terminal(RunStateScript.TERMINAL_DEFEAT_PLAYER_DEAD)
+	manager.advance_frame(0.0)
+	_expect(manager.finalize_summary(_valid_summary(manager, 91)).ok, "Finaliza run anterior con listener que inicia otra.", failures)
+	var second_id: String = manager.get_run_view()["run_id"]
+	_expect(second_id != first_id and manager.get_run_view()["lifecycle"] == RunStateScript.Lifecycle.RUNNING, "Listener de SUMMARY inicia una run distinta.", failures)
+	_expect(finished == [first_id], "run_finished mantiene identidad del resumen anterior.", failures)
+	manager.queue_terminal(RunStateScript.TERMINAL_DEFEAT_PLAYER_DEAD, second_id)
+	manager.advance_frame(0.0)
+	_expect(manager.finalize_summary(_valid_summary(manager, 92)).ok, "Finalización anterior no bloquea el resumen de la nueva run.", failures)
+	_expect(finished == [first_id, second_id], "Cada partida publica su resumen exactamente una vez.", failures)
+	_expect(not manager.finalize_summary(_valid_summary(manager, 92)).ok, "Rechaza resumen repetido de la segunda run.", failures)
+	manager.free()
+
+static func _test_initialization_callback_identity(failures: Array) -> void:
+	var manager = GameManagerScript.new(FakeClockScript.new(), true)
+	manager.start_run(_valid_config(), 101)
+	var first_id: String = manager.get_run_view()["run_id"]
+	var starts: Array = []
+	manager.run_started.connect(func(id: String): starts.append(id))
+	manager.run_state_changed.connect(func(_id: String, lifecycle: int):
+		if lifecycle == RunStateScript.Lifecycle.RUNNING:
+			manager.restart_run(102)
+	)
+	_expect(manager.complete_initialization().ok, "Callback de RUNNING puede reiniciar.", failures)
+	_expect(starts == [first_id], "run_started identifica la inicialización completada, no la run del callback.", failures)
+	_expect(manager.get_run_view()["run_id"] != first_id and manager.get_run_view()["lifecycle"] == RunStateScript.Lifecycle.RUN_INIT, "Nueva run conserva su propia inicialización pendiente.", failures)
 	manager.free()
 
 static func _valid_summary(manager: GameManager, seed: int) -> Dictionary:

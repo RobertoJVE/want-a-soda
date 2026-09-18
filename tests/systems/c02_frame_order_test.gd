@@ -1,12 +1,11 @@
-extends SceneTree
+extends RefCounted
 
-## Ejecutor focalizado de C02; no sustituye el runner general J03.
-## godot --headless --path . --script tests/systems/c02_frame_order_test.gd
+## Suite asíncrona de C02, invocada desde el runner central J03.
+## godot --headless --path . --script tests/algorithms/test_runner.gd
 
 const GameManagerScript = preload("res://scripts/core/game_manager.gd")
 const FakeClockScript = preload("res://scripts/core/fake_clock.gd")
 const RunStateScript = preload("res://scripts/core/run_state.gd")
-const UnitTestsScript = preload("res://tests/systems/c02_run_state_test.gd")
 
 class LateTerminalProducer:
 	extends Node
@@ -25,22 +24,15 @@ class LateTerminalProducer:
 		observations["premature_close"] = manager.close_frame().code
 		observations["death_accepted"] = manager.queue_terminal(RunState.TERMINAL_DEFEAT_PLAYER_DEAD).ok
 
-func _initialize() -> void:
-	_run.call_deferred()
+static func run_all(tree: SceneTree) -> Array:
+	var failures: Array = []
+	await _test_frame_order(tree, false, failures)
+	await _test_frame_order(tree, true, failures)
+	return failures
 
-func _run() -> void:
-	var failures: Array = UnitTestsScript.run_all()
-	await _test_frame_order(false, failures)
-	await _test_frame_order(true, failures)
-	for failure in failures:
-		push_error(str(failure))
-	if failures.is_empty():
-		print("C02: pruebas unitarias y orden real de callbacks PASS.")
-	quit(0 if failures.is_empty() else 1)
-
-func _test_frame_order(use_timer: bool, failures: Array) -> void:
+static func _test_frame_order(tree: SceneTree, use_timer: bool, failures: Array) -> void:
 	var holder := Node.new()
-	root.add_child(holder)
+	tree.root.add_child(holder)
 	var manager = GameManagerScript.new(FakeClockScript.new(), true)
 	manager.start_run({"wave_id": &"cp2_test_wave", "map_id": &"colonia_test", "balance_version": "test-v1"}, 71)
 	manager.complete_initialization()
@@ -60,8 +52,8 @@ func _test_frame_order(use_timer: bool, failures: Array) -> void:
 	holder.add_child(producer)
 	# process_frame se emite antes de _process: esperar dos inicios deja cerrar
 	# el frame en el que el productor se ejecutó después de GameManager.
-	await process_frame
-	await process_frame
+	await tree.process_frame
+	await tree.process_frame
 	if observations.get("lifecycle_before_death", -1) != RunStateScript.Lifecycle.RUNNING:
 		failures.append("GameManager resolvió victoria antes del productor tardío.")
 	if observations.get("premature_close", &"") != &"INVALID_STATE":

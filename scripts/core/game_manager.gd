@@ -50,9 +50,10 @@ func finish_boot(catalog_valid: bool) -> OpResult:
 	return _run_state.finish_boot(catalog_valid)
 
 func complete_initialization() -> OpResult:
+	var initialized_run_id: String = _run_state.get_run_view()["run_id"]
 	var result := _run_state.complete_initialization()
 	if result.ok:
-		run_started.emit(_run_state.get_run_view()["run_id"])
+		run_started.emit(initialized_run_id)
 	return result
 
 func request_pause() -> OpResult:

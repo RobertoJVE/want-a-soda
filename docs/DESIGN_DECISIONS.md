@@ -31,6 +31,7 @@
 | DD-025 | El CIO se identifica por run_id e ID de instancia y el resumen se finaliza una vez | Un spawn repetido no reinicia los 90 s; una muerte tardía no altera otro encuentro; GameManager recibe el snapshot antes de emitir run_finished | Carlos, 16 sep 2026 |
 | DD-026 | Propuesta de ajuste C02: avance, productores y cierre terminal son fases separadas | Cierre automático posterior a nodos/timers; tick manual equivalente; un reset invalida cierres viejos | Codex a petición de Roberto; pendiente revisión de Carlos |
 | DD-027 | Propuesta de ajuste C02: retirada administrativa del mini jefe y validación completa de RunSummary | Permite entrada del CIO sin simular muerte; un resumen inválido no consume finalización; reloj de CIO listo antes de notificar | Codex a petición de Roberto; pendiente revisión de Carlos y René para integración de jefes |
+| DD-028 | Propuesta de required fixes C02: fachada explícita e identidad de transición estable ante callbacks | Consumidores no acceden a RunState; notificaciones conservan run_id previo a callbacks; guard de resumen se marca antes de SUMMARY; runner central espera pruebas de productores; amplía DD-023/024/025 sin cambiar prioridad ni resultado público | Codex por autorización de Roberto, 17 sep 2026; revisión de Carlos y consumidores antes de merge a main; ejecución Godot PENDIENTE |
 
 ## Procedimiento para cambiar una decisión
 

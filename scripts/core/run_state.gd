@@ -138,10 +138,13 @@ func resolve_frame() -> OpResult:
 	if _pending_terminal.is_empty():
 		return OpResult.success({"resolved": false})
 	var result := &"victory" if _pending_terminal == TERMINAL_VICTORY_BOSS_DEAD else &"defeat"
+	# state_changed permite callbacks síncronos que reinician o vuelven a MENU.
+	# El terminal sigue perteneciendo a la partida que acabamos de resolver.
+	var resolved_run_id := _run_id
 	_pending_terminal = &""
 	_result = result
 	_set_lifecycle(Lifecycle.VICTORY if result == &"victory" else Lifecycle.DEFEAT)
-	terminal_resolved.emit(_run_id, result)
+	terminal_resolved.emit(resolved_run_id, result)
 	return OpResult.success({"resolved": true, "result": result})
 
 func mark_summary_ready() -> OpResult:
