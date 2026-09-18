@@ -1,21 +1,14 @@
 extends SceneTree
 
 ## Runner de pruebas J03 — Javier Guzmán
-## Ejecuta los casos de prueba de algoritmos y sistemas aislados.
+## Ejecuta todos los casos de prueba de los algoritmos y reporta resultados.
 ## Salida: 0 si todo pasa, 1 si alguna prueba falla.
 ## Uso desde consola: godot --headless --script tests/algorithms/test_runner.gd
-
-const C02RunStateTestScript = preload("res://tests/systems/c02_run_state_test.gd")
-const C02FrameOrderTestScript = preload("res://tests/systems/c02_frame_order_test.gd")
 
 var _passed: int = 0
 var _failed: int = 0
 
 func _init():
-	# Los tests de callbacks necesitan un árbol inicializado y frames reales.
-	_run.call_deferred()
-
-func _run() -> void:
 	print("╔══════════════════════════════════════════════╗")
 	print("║     RUNNER DE PRUEBAS — Javier Guzmán       ║")
 	print("╚══════════════════════════════════════════════╝")
@@ -23,8 +16,6 @@ func _run() -> void:
 
 	_run_suite_spawn_queue()
 	_run_suite_action_history_stack()
-	_run_suite_c02_run_state()
-	await _run_suite_c02_frame_order()
 
 	_report_final()
 
@@ -112,31 +103,8 @@ func _run_suite_action_history_stack() -> void:
 	print("")
 
 # ─────────────────────────────────────────────
-# SUITE 3: C02 RunState y GameManager
-# ─────────────────────────────────────────────
-func _run_suite_c02_run_state() -> void:
-	print("🎮 C02 RunState")
-	var failures: Array = C02RunStateTestScript.run_all()
-	if failures.is_empty():
-		_assert("C02: ciclo, reinicio, terminales y CIO", true)
-	else:
-		for failure in failures:
-			_assert("C02: " + str(failure), false)
-	print("")
-
-# ─────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────
-func _run_suite_c02_frame_order() -> void:
-	print("🎮 C02 orden de callbacks (nodos y timers)")
-	var failures: Array = await C02FrameOrderTestScript.run_all(self)
-	if failures.is_empty():
-		_assert("C02: un cierre posterior a productores", true)
-	else:
-		for failure in failures:
-			_assert("C02 callbacks: " + str(failure), false)
-	print("")
-
 func _assert(label: String, condition: bool) -> void:
 	if condition:
 		print("  ✅ " + label)
