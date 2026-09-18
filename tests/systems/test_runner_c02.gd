@@ -26,6 +26,9 @@ func _run() -> void:
 
 func _run_run_state_suite() -> void:
 	print("🎮 C02 RunState y GameManager")
+	if not _suite_is_runnable(C02RunStateTestScript, "RunState y GameManager"):
+		print("")
+		return
 	var failures: Array = C02RunStateTestScript.run_all()
 	if failures.is_empty():
 		_assert("C02: ciclo, reinicio, terminales y CIO", true)
@@ -36,6 +39,9 @@ func _run_run_state_suite() -> void:
 
 func _run_frame_order_suite() -> void:
 	print("🎮 C02 orden de callbacks (nodos y timers)")
+	if not _suite_is_runnable(C02FrameOrderTestScript, "orden de callbacks"):
+		print("")
+		return
 	var failures: Array = await C02FrameOrderTestScript.run_all(self)
 	if failures.is_empty():
 		_assert("C02: un cierre posterior a productores", true)
@@ -43,6 +49,16 @@ func _run_frame_order_suite() -> void:
 		for failure in failures:
 			_assert("C02 callbacks: " + str(failure), false)
 	print("")
+
+func _suite_is_runnable(suite_script: Script, suite_name: String) -> bool:
+	if not suite_script.can_instantiate():
+		_assert("C02: suite %s compila correctamente" % suite_name, false)
+		return false
+	for method in suite_script.get_script_method_list():
+		if method.get("name", "") == "run_all":
+			return true
+	_assert("C02: suite %s expone run_all()" % suite_name, false)
+	return false
 
 func _assert(label: String, condition: bool) -> void:
 	if condition:
