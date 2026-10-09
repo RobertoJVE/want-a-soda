@@ -60,11 +60,21 @@ func subir_nivel():
 	nivel_actual += 1
 	xp_actual = 0 
 	
-	# Aplicando tu fórmula exacta: XP necesaria = 5 + 10(n - 1)
-	xp_para_siguiente_nivel = 5 + 10 * (nivel_actual - 1)
+	# Opción C: Progresión Multiplicativa (aumenta 50% cada nivel)
+	# Usamos int() para que no nos pida "7.5 monedas", sino números enteros.
+	xp_para_siguiente_nivel = int(xp_para_siguiente_nivel * 1.5)
 	
 	print("🎉 ¡SUBISTE DE NIVEL! Nivel actual: ", nivel_actual, " | XP requerida: ", xp_para_siguiente_nivel)
 	actualizar_hud_xp()
+	
+	# Congelamos el tiempo para que los bolitos no te coman mientras eliges
+	get_tree().paused = true 
+	
+	# Hacemos que el menú calcule las 3 opciones al azar
+	$"../MenuNivel".generar_opciones() 
+	
+	# Hacemos que el menú aparezca en pantalla
+	$"../MenuNivel".show()
 
 func actualizar_hud_xp():
 	var barra_xp = get_tree().current_scene.get_node_or_null("HUD/BarraXP")
