@@ -46,3 +46,16 @@ La captura muestra W01–W05 ya ejecutados en orden, cero eventos pendientes y u
 ## Ruido de entorno no funcional
 
 En el sandbox de pruebas, Godot no pudo escribir `user://logs` ni `editor_settings-4.7.tres`, y reportó que no pudo leer el almacén raíz de certificados. Estos mensajes pertenecen a permisos del entorno de automatización: no cambiaron los códigos de salida, no produjeron errores de scripts/escenas y el render real finalizó correctamente.
+
+## Revalidación de Javier — J06/J07
+
+Ejecutada el 11 de octubre de 2026 con Godot `4.7.2.stable.official.ed1daf0bf` sobre el SHA `fa5bb90d0b3c8e17888091520480ff155e5f447a`:
+
+| Verificación | Resultado |
+|---|---:|
+| Importación headless | Exit 0 |
+| Runner original Queue/Stack | 25/25 pasan |
+| Runner C02 | 2/2 pasan |
+| Runner integrado Checkpoint 2 | 22/22 pasan |
+
+La ampliación cubre 8 objetivos, límite duro de 8, límite cero y corte por distancia, además de los casos 0/1/3 ya registrados.

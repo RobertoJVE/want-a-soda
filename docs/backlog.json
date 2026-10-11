@@ -860,7 +860,12 @@
       "R02"
     ],
     "acceptance": "max_targets incluye primero; query/hit callbacks y casos base definidos",
-    "status": "BACKLOG"
+    "status": "DONE",
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "evidence": "docs/JAVIER_CHECKPOINT2.md"
+    }
   },
   {
     "id": "J03",
@@ -959,7 +964,12 @@
       "R06"
     ],
     "acceptance": "0/1/3/8 objetivos; visited por descarga; coste O(kN) y referencias válidas",
-    "status": "BACKLOG"
+    "status": "DONE",
+    "tracking": {
+      "implementation": "COMPLETE",
+      "runtime_test": "22/22",
+      "latest_commit": "fa5bb90d0b3c8e17888091520480ff155e5f447a"
+    }
   },
   {
     "id": "J07",
@@ -974,11 +984,18 @@
       "J06"
     ],
     "acceptance": "Casos límites y secuencias reproducibles pasan en runner",
-    "status": "BACKLOG",
+    "status": "DONE",
     "dependency_tracking": {
       "J04": "HARD",
       "J05": "HARD",
       "J06": "HARD"
+    },
+    "tracking": {
+      "runtime_test": "COMPLETE",
+      "algorithms": "25/25",
+      "c02": "2/2",
+      "checkpoint2": "22/22",
+      "latest_commit": "fa5bb90d0b3c8e17888091520480ff155e5f447a"
     }
   },
   {
@@ -995,7 +1012,7 @@
       "G06"
     ],
     "acceptance": "Pseudocódigo coincide con código; evidencia usa invocación real del juego",
-    "status": "BLOCKED",
+    "status": "DONE",
     "dependency_tracking": {
       "J07": "HARD",
       "R08": "INTEGRATION",
@@ -1004,12 +1021,13 @@
     },
     "tracking": {
       "dependency_status": {
-        "C08": "LOGIC_AVAILABLE",
-        "J07": "PENDING",
-        "R08": "PENDING",
-        "G06": "PENDING"
+        "C08": "INTEGRATED_CP2",
+        "J07": "COMPLETE",
+        "R08": "INTEGRATED_CP2",
+        "G06": "INTEGRATED_CP2"
       },
-      "review_state": "BLOCKED_DEPENDENCIES",
+      "evidence": "docs/JAVIER_CHECKPOINT2.md",
+      "review_state": "READY_FOR_REVIEW",
       "merge_state": "NOT_MERGED"
     }
   },
