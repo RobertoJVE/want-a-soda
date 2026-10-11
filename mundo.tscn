@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" uid="uid://63rgpkkqnr8u" path="res://enemigo(gordo_bolito).tscn" id="2_lgngo"]
 [ext_resource type="Script" uid="uid://ca3ccke884fp7" path="res://generador_enemigos.gd" id="3_fw4w5"]
 [ext_resource type="PackedScene" uid="uid://cn3leyhok70d0" path="res://hud.tscn" id="4_otwa2"]
+[ext_resource type="Script" uid="uid://syml5is1eft3" path="res://scripts/gameplay/taser_recursivo.gd" id="5_taser"]
+[ext_resource type="Script" uid="uid://dgmhury68nomu" path="res://scripts/gameplay/checkpoint_controller.gd" id="6_controller"]
 
 [node name="Mundo" type="Node2D" unique_id=821478606]
 
@@ -11,15 +13,25 @@
 position = Vector2(905, 334)
 
 [node name="Jugador(Amado Neftali)" parent="." unique_id=1229539603 instance=ExtResource("2_fw4w5")]
-position = Vector2(569, 344)
+position = Vector2(571, 345)
 
 [node name="GeneradorEnemigos" type="Node" parent="." unique_id=957432162]
 script = ExtResource("3_fw4w5")
 
 [node name="Timer" type="Timer" parent="GeneradorEnemigos" unique_id=578020611]
-wait_time = 0.5
 autostart = true
+
+[node name="TaserRecursivo" type="Node2D" parent="." unique_id=1913348504]
+script = ExtResource("5_taser")
+
+[node name="Timer" type="Timer" parent="TaserRecursivo" unique_id=1913348505]
+wait_time = 2.5
+autostart = true
+
+[node name="CheckpointController" type="Node" parent="." unique_id=661850352]
+script = ExtResource("6_controller")
 
 [node name="HUD" parent="." unique_id=1706278198 instance=ExtResource("4_otwa2")]
 
 [connection signal="timeout" from="GeneradorEnemigos/Timer" to="GeneradorEnemigos" method="_on_timer_timeout"]
+[connection signal="timeout" from="TaserRecursivo/Timer" to="TaserRecursivo" method="_on_timer_timeout"]

@@ -8,7 +8,18 @@
     "title": "Arquitectura y contratos",
     "dependencies": [],
     "acceptance": "Publicar interfaces y resolver fuentes de autoridad; Guillermo revisa adaptadores",
-    "status": "BACKLOG"
+    "status": "DONE",
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "branch": "docs/blueprints-v2",
+      "base_branch": "main",
+      "latest_commit": "86b764a",
+      "pr_number": 2,
+      "pr_state": "MERGED",
+      "review_state": "MERGED",
+      "merge_state": "MERGED"
+    }
   },
   {
     "id": "C02",
@@ -21,7 +32,25 @@
       "C01"
     ],
     "acceptance": "Probar start/pause/resume/restart con FakeClock; una sola transición terminal",
-    "status": "BACKLOG"
+    "status": "REVIEW",
+    "dependency_tracking": {
+      "C01": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "headless": "PENDING",
+      "runtime": "PENDING",
+      "owner_review": "ACCEPTED",
+      "javier_review": "CHANGES_REQUESTED",
+      "branch": "feature/C02-run-state",
+      "base_branch": "main",
+      "latest_commit": "fe4dbce",
+      "pr_number": 5,
+      "pr_state": "OPEN",
+      "review_state": "CHANGES_REQUESTED",
+      "merge_state": "NOT_MERGED"
+    }
   },
   {
     "id": "C03",
@@ -34,7 +63,23 @@
       "C01"
     ],
     "acceptance": "Validar IDs/categorías y cargar fixtures de 3 armas/3 pasivos; error legible",
-    "status": "BACKLOG"
+    "status": "REVIEW",
+    "dependency_tracking": {
+      "C01": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "headless": "PENDING",
+      "runtime": "PENDING",
+      "branch": "feature/C03-data-catalog",
+      "base_branch": "main",
+      "latest_commit": "91484dd",
+      "pr_number": 9,
+      "pr_state": "OPEN",
+      "review_state": "PENDING",
+      "merge_state": "NOT_MERGED"
+    }
   },
   {
     "id": "C04",
@@ -47,7 +92,23 @@
       "C03"
     ],
     "acceptance": "Agregar/mejorar/reemplazar sin exceder 5+5; fallo conserva snapshot",
-    "status": "BACKLOG"
+    "status": "REVIEW",
+    "dependency_tracking": {
+      "C03": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "headless": "PENDING",
+      "runtime": "PENDING",
+      "branch": "feature/C04-inventory",
+      "base_branch": "feature/C03-data-catalog",
+      "latest_commit": "b5e01b9",
+      "pr_number": 10,
+      "pr_state": "OPEN",
+      "review_state": "PENDING",
+      "merge_state": "NOT_MERGED"
+    }
   },
   {
     "id": "C05",
@@ -88,7 +149,24 @@
       "C04"
     ],
     "acceptance": "Botas/Chaleco/Rancheras derivan stats desde base sin acumular dos veces",
-    "status": "BACKLOG"
+    "status": "REVIEW",
+    "dependency_tracking": {
+      "C03": "HARD",
+      "C04": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "headless": "PENDING",
+      "runtime": "PENDING",
+      "branch": "feature/C07-stats",
+      "base_branch": "feature/C04-inventory",
+      "latest_commit": "8e1e040",
+      "pr_number": 11,
+      "pr_state": "OPEN",
+      "review_state": "PENDING",
+      "merge_state": "NOT_MERGED"
+    }
   },
   {
     "id": "C08",
@@ -103,7 +181,25 @@
       "J05"
     ],
     "acceptance": "Dos cambios y dos Undo restauran build/stats; HP/XP no retroceden",
-    "status": "BACKLOG"
+    "status": "REVIEW",
+    "dependency_tracking": {
+      "C04": "HARD",
+      "C07": "HARD",
+      "J05": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "headless": "PENDING",
+      "runtime": "PENDING",
+      "branch": "feature/C08-undo-integration",
+      "base_branch": "feature/C07-stats",
+      "latest_commit": "4735d53",
+      "pr_number": 12,
+      "pr_state": "OPEN",
+      "review_state": "PENDING",
+      "merge_state": "NOT_MERGED"
+    }
   },
   {
     "id": "C09",
@@ -313,7 +409,11 @@
       "R06"
     ],
     "acceptance": "Cadena aplica daño real y dibuja impactos sin repetir objetivo",
-    "status": "BACKLOG"
+    "status": "BACKLOG",
+    "dependency_tracking": {
+      "J06": "HARD",
+      "R06": "HARD"
+    }
   },
   {
     "id": "G07",
@@ -541,7 +641,12 @@
       "C02"
     ],
     "acceptance": "Despacha por tiempo/sequence, presupuesto5 y cupo50; Timer viejo desactivado",
-    "status": "BACKLOG"
+    "status": "BACKLOG",
+    "dependency_tracking": {
+      "R02": "HARD",
+      "J04": "HARD",
+      "C02": "INTEGRATION"
+    }
   },
   {
     "id": "R06",
@@ -584,7 +689,13 @@
       "J07"
     ],
     "acceptance": "Escenario real reproduce FIFO/pausa/reinicio y no tiene generador duplicado",
-    "status": "BACKLOG"
+    "status": "BACKLOG",
+    "dependency_tracking": {
+      "R05": "HARD",
+      "R06": "HARD",
+      "R07": "HARD",
+      "J07": "HARD"
+    }
   },
   {
     "id": "R09",
@@ -722,7 +833,21 @@
       "C01"
     ],
     "acceptance": "APIs con vacío/tipos/complejidad y fixture mínimo acordados",
-    "status": "BACKLOG"
+    "status": "DONE",
+    "dependency_tracking": {
+      "C01": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "branch": "Javi",
+      "base_branch": "main",
+      "latest_commit": "0c052e4",
+      "pr_number": 3,
+      "pr_state": "MERGED",
+      "review_state": "MERGED",
+      "merge_state": "MERGED"
+    }
   },
   {
     "id": "J02",
@@ -748,7 +873,21 @@
       "J01"
     ],
     "acceptance": "Una prueba exitosa y otra fallida generan salida/exit code reproducibles",
-    "status": "BACKLOG"
+    "status": "DONE",
+    "dependency_tracking": {
+      "J01": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "branch": "Javi",
+      "base_branch": "main",
+      "latest_commit": "9b8d712",
+      "pr_number": 7,
+      "pr_state": "MERGED",
+      "review_state": "MERGED",
+      "merge_state": "MERGED"
+    }
   },
   {
     "id": "J04",
@@ -762,7 +901,22 @@
       "J03"
     ],
     "acceptance": "FIFO/vacío/wrap/growth verificados; O(1) amortizado documentado",
-    "status": "BACKLOG"
+    "status": "DONE",
+    "dependency_tracking": {
+      "J01": "HARD",
+      "J03": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "branch": "Javi",
+      "base_branch": "main",
+      "latest_commit": "1b8b572",
+      "pr_number": 4,
+      "pr_state": "MERGED",
+      "review_state": "MERGED",
+      "merge_state": "MERGED"
+    }
   },
   {
     "id": "J05",
@@ -776,7 +930,22 @@
       "J03"
     ],
     "acceptance": "LIFO y copia profunda; límite64 y coste de overflow documentados",
-    "status": "BACKLOG"
+    "status": "DONE",
+    "dependency_tracking": {
+      "J01": "HARD",
+      "J03": "HARD"
+    },
+    "tracking": {
+      "implementation": "COMPLETE",
+      "static_review": "COMPLETE",
+      "branch": "Javi",
+      "base_branch": "main",
+      "latest_commit": "991ca49",
+      "pr_number": 7,
+      "pr_state": "MERGED",
+      "review_state": "MERGED",
+      "merge_state": "MERGED"
+    }
   },
   {
     "id": "J06",
@@ -805,7 +974,12 @@
       "J06"
     ],
     "acceptance": "Casos límites y secuencias reproducibles pasan en runner",
-    "status": "BACKLOG"
+    "status": "BACKLOG",
+    "dependency_tracking": {
+      "J04": "HARD",
+      "J05": "HARD",
+      "J06": "HARD"
+    }
   },
   {
     "id": "J08",
@@ -821,7 +995,23 @@
       "G06"
     ],
     "acceptance": "Pseudocódigo coincide con código; evidencia usa invocación real del juego",
-    "status": "BACKLOG"
+    "status": "BLOCKED",
+    "dependency_tracking": {
+      "J07": "HARD",
+      "R08": "INTEGRATION",
+      "C08": "INTEGRATION",
+      "G06": "INTEGRATION"
+    },
+    "tracking": {
+      "dependency_status": {
+        "C08": "LOGIC_AVAILABLE",
+        "J07": "PENDING",
+        "R08": "PENDING",
+        "G06": "PENDING"
+      },
+      "review_state": "BLOCKED_DEPENDENCIES",
+      "merge_state": "NOT_MERGED"
+    }
   },
   {
     "id": "J09",
