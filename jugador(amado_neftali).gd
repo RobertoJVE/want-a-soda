@@ -10,6 +10,8 @@ var dano_escopeta: int = 15
 var recarga_escopeta: float = 2.0
 var historial_build = ActionHistoryStackScript.new()
 var ultimo_mensaje_build: String = "Sin mejoras aplicadas"
+var elecciones_pendientes: int = 0
+const NIVEL_MAXIMO: int = 20
 
 # Variables de XP y Nivel con tu fórmula oficial
 var xp_actual = 0
@@ -20,6 +22,10 @@ func _ready():
 	$BarraVida.max_value = vida_maxima
 	$BarraVida.value = vida
 	$TimerEscopeta.wait_time = recarga_escopeta
+	var menu = get_node_or_null("../MenuNivel")
+	if menu:
+		menu.mejora_seleccionada.connect(_on_mejora_seleccionada)
+		menu.deshacer_solicitado.connect(deshacer_ultima_mejora)
 	actualizar_hud_xp()
 	actualizar_hud_build()
 
@@ -68,41 +74,82 @@ func recibir_dano(cantidad):
 
 # --- SISTEMA DE EXPERIENCIA Y FÓRMULA OFICIAL ---
 func ganar_xp(cantidad):
+	if cantidad <= 0 or nivel_actual >= NIVEL_MAXIMO:
+		return
 	xp_actual += cantidad
-	actualizar_hud_xp()
-	
-	if xp_actual >= xp_para_siguiente_nivel:
+	while nivel_actual < NIVEL_MAXIMO and xp_actual >= xp_para_siguiente_nivel:
+		xp_actual -= xp_para_siguiente_nivel
 		subir_nivel()
+	if nivel_actual >= NIVEL_MAXIMO:
+		xp_actual = 0
+	actualizar_hud_xp()
+	_abrir_mejora_pendiente()
 
 func subir_nivel():
 	nivel_actual += 1
-	xp_actual = 0 
-	
+	elecciones_pendientes += 1
 	# Aplicando tu fórmula exacta: XP necesaria = 5 + 10(n - 1)
 	xp_para_siguiente_nivel = 5 + 10 * (nivel_actual - 1)
 	
 	print("🎉 ¡SUBISTE DE NIVEL! Nivel actual: ", nivel_actual, " | XP requerida: ", xp_para_siguiente_nivel)
 	actualizar_hud_xp()
 
+func _abrir_mejora_pendiente() -> void:
+	if elecciones_pendientes <= 0 or not is_inside_tree():
+		return
+	var menu = get_node_or_null("../MenuNivel")
+	if menu == null or menu.visible:
+		return
+	menu.abrir(recarga_escopeta > 0.5)
+	_establecer_pausa_mejora(true)
+
+func _on_mejora_seleccionada(tipo: String) -> void:
+	if elecciones_pendientes <= 0 or not aplicar_mejora(tipo):
+		return
+	elecciones_pendientes -= 1
+	var menu = get_node_or_null("../MenuNivel")
+	if menu == null:
+		return
+	if elecciones_pendientes > 0:
+		menu.abrir(recarga_escopeta > 0.5)
+	else:
+		menu.hide()
+		_establecer_pausa_mejora(false)
+
+func _establecer_pausa_mejora(activa: bool) -> void:
+	var controlador = get_node_or_null("../CheckpointController")
+	if controlador != null:
+		controlador.establecer_pausa_mejora(activa)
+	else:
+		get_tree().paused = activa
+
 func obtener_build() -> Dictionary:
 	return {
 		"dano_escopeta": dano_escopeta,
 		"recarga_escopeta": recarga_escopeta,
+		"speed": speed,
 	}
 
 func aplicar_mejora(tipo: String) -> bool:
-	if tipo != "dano" and tipo != "recarga":
+	if tipo != "dano" and tipo != "recarga" and tipo != "velocidad":
 		ultimo_mensaje_build = "Mejora desconocida: " + tipo
+		actualizar_hud_build()
+		return false
+	if tipo == "recarga" and recarga_escopeta <= 0.5:
+		ultimo_mensaje_build = "Recarga ya está en el mínimo"
 		actualizar_hud_build()
 		return false
 	historial_build.push(obtener_build())
 	if tipo == "dano":
 		dano_escopeta += 5
 		ultimo_mensaje_build = "Mejora aplicada: daño +5"
-	else:
+	elif tipo == "recarga":
 		recarga_escopeta = maxf(0.5, recarga_escopeta - 0.25)
 		$TimerEscopeta.wait_time = recarga_escopeta
 		ultimo_mensaje_build = "Mejora aplicada: recarga -0.25 s"
+	else:
+		speed *= 1.2
+		ultimo_mensaje_build = "Mejora aplicada: velocidad +20%"
 	actualizar_hud_build()
 	return true
 
@@ -114,6 +161,7 @@ func deshacer_ultima_mejora() -> bool:
 		return false
 	dano_escopeta = int(previo["dano_escopeta"])
 	recarga_escopeta = float(previo["recarga_escopeta"])
+	speed = float(previo["speed"])
 	$TimerEscopeta.wait_time = recarga_escopeta
 	ultimo_mensaje_build = "Undo LIFO: build anterior restaurado"
 	actualizar_hud_build()
@@ -124,9 +172,10 @@ func actualizar_hud_build() -> void:
 		return
 	var texto_build = get_tree().current_scene.get_node_or_null("HUD/PanelCheckpoint/TextoBuild")
 	if texto_build:
-		texto_build.text = "BUILD — Daño: %d | Recarga: %.2f s | Historial: %d\n%s" % [
+		texto_build.text = "BUILD — Daño: %d | Recarga: %.2f s | Velocidad: %.0f | Historial: %d\n%s" % [
 			dano_escopeta,
 			recarga_escopeta,
+			speed,
 			historial_build._data.size(),
 			ultimo_mensaje_build,
 		]
