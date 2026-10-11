@@ -47,10 +47,9 @@ func recibir_dano(cantidad):
 	
 	if vida <= 0:
 		derrotado = true
-		# 75% de probabilidad de soltar el centavo (1 XP)
-		if randf() <= 0.75:
-			var nueva_moneda = moneda_escena.instantiate()
-			nueva_moneda.global_position = global_position
-			# Collision callbacks run while physics queries are flushing.
-			get_tree().current_scene.call_deferred("add_child", nueva_moneda)
+		# DD-013: cada enemigo derrotado suelta exactamente un centavo (1 XP).
+		var nueva_moneda = moneda_escena.instantiate()
+		nueva_moneda.global_position = global_position
+		# Collision callbacks run while physics queries are flushing.
+		get_tree().current_scene.call_deferred("add_child", nueva_moneda)
 		queue_free()
