@@ -1,6 +1,8 @@
 class_name TaserRecursivo
 extends Node2D
 
+const MAX_TARGETS := 8
+
 @export var dano: int = 10
 @export var max_targets: int = 3
 @export var alcance_salto: float = 360.0
@@ -31,30 +33,38 @@ func disparar() -> Array[Node]:
 
 func ejecutar_cadena(origen: Vector2, candidatos: Array[Node]) -> Array[Node]:
 	var visitados: Dictionary = {}
+	var resultado: Array[Node] = []
 	var primero := _buscar_mas_cercano(origen, candidatos, visitados)
-	return _encadenar_recursivo(primero, candidatos, visitados, max_targets)
+	_encadenar_recursivo(
+		primero,
+		candidatos,
+		visitados,
+		clampi(max_targets, 0, MAX_TARGETS),
+		resultado
+	)
+	return resultado
 
 func _encadenar_recursivo(
 	actual: Node,
 	candidatos: Array[Node],
 	visitados: Dictionary,
-	restantes: int
-) -> Array[Node]:
+	restantes: int,
+	resultado: Array[Node]
+) -> void:
 	# Casos base: se alcanzó el límite o ya no existe un objetivo válido.
 	if restantes <= 0 or actual == null or not is_instance_valid(actual):
-		return []
+		return
 	var id := actual.get_instance_id()
 	if visitados.has(id):
-		return []
+		return
 	visitados[id] = true
 	actual.recibir_dano(dano)
-	var cadena: Array[Node] = [actual]
+	resultado.append(actual)
 	# Paso recursivo: buscar el vecino no visitado y resolver el resto.
 	var siguiente := _buscar_mas_cercano(actual.global_position, candidatos, visitados)
 	if siguiente != null and actual.global_position.distance_to(siguiente.global_position) > alcance_salto:
 		siguiente = null
-	cadena.append_array(_encadenar_recursivo(siguiente, candidatos, visitados, restantes - 1))
-	return cadena
+	_encadenar_recursivo(siguiente, candidatos, visitados, restantes - 1, resultado)
 
 func _buscar_mas_cercano(
 	origen: Vector2,
