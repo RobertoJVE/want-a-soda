@@ -62,7 +62,7 @@ func _test_build_undo() -> void:
 	jugador.free()
 
 func _test_taser_recursivo() -> void:
-	print("\n[Recursión] Taser 0/1/3 y visited")
+	print("\n[Recursión] Taser 0/1/3/8, límites y visited")
 	var taser = TaserScript.new()
 	taser.dano = 10
 	taser.max_targets = 3
@@ -82,11 +82,32 @@ func _test_taser_recursivo() -> void:
 	_assert("caso 3 objetivos", cadena_tres.size() == 3)
 	_assert("cada enemigo recibe daño real", a.vida == 90 and b.vida == 90 and c.vida == 90)
 	_assert("visited evita repeticiones", a.impactos == 1 and b.impactos == 1 and c.impactos == 1)
+	var ocho: Array[Node] = []
+	for i in range(8):
+		var enemigo := FakeEnemy.new()
+		enemigo.position = Vector2(10 + i * 10, 0)
+		ocho.append(enemigo)
+	taser.max_targets = 8
+	var cadena_ocho := taser.ejecutar_cadena(Vector2.ZERO, ocho)
+	_assert("caso 8 objetivos", cadena_ocho.size() == 8)
+	var todos_una_vez := true
+	for enemigo in ocho:
+		todos_una_vez = todos_una_vez and enemigo.impactos == 1
+	_assert("ocho objetivos sin repeticiones", todos_una_vez)
+	taser.max_targets = 20
+	_assert("límite duro de 8", taser.ejecutar_cadena(Vector2.ZERO, ocho).size() == 8)
+	taser.max_targets = 0
+	_assert("límite cero no impacta", taser.ejecutar_cadena(Vector2.ZERO, ocho).is_empty())
+	taser.max_targets = 3
+	taser.alcance_salto = 5.0
+	_assert("fuera de radio corta la cadena", taser.ejecutar_cadena(Vector2.ZERO, [a, b]).size() == 1)
 	taser.free()
 	uno.free()
 	a.free()
 	b.free()
 	c.free()
+	for enemigo in ocho:
+		enemigo.free()
 
 func _assert(label: String, condition: bool) -> void:
 	if condition:
