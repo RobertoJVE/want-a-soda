@@ -6,7 +6,8 @@ Ejecutado por René Serrano con apoyo de Codex el 11 de octubre de 2026.
 - Rama de trabajo: `checkpoint2/rene-2026-10-11`.
 - Motor: Godot `4.7.2.stable.official.ed1daf0bf`.
 - Renderer visual: OpenGL 3.3 Compatibility, 1152 × 648.
-- SHA final: pendiente hasta revisión y autorización de commit de René.
+- SHA validado y demostrado: `5a58b3df68b80817463006067c00168945aeeebd`.
+- SHA de entrega en `main`: `e88759d32962891d30fd9b7b890f628424ee057c` (merge de PR #15).
 
 ## Resultados
 

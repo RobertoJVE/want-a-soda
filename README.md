@@ -56,4 +56,4 @@ René Serrano mantiene enemigos, oleadas e integración de gameplay. Para desblo
 - Se reutiliza un solo tipo de enemigo y el arte existente.
 - No se incluye ejecutable exportado ni plantillas de exportación.
 
-La versión demostrada debe registrarse con el SHA final únicamente después de que René revise el diff, las pruebas y autorice el commit.
+Versión validada y demostrada: `5a58b3df68b80817463006067c00168945aeeebd`. Entrega incorporada a `main` mediante PR #15 en el merge `e88759d32962891d30fd9b7b890f628424ee057c`.
