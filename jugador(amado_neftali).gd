@@ -1,9 +1,15 @@
 extends CharacterBody2D
 
+const ActionHistoryStackScript = preload("res://scripts/algorithms/action_history_stack.gd")
+
 var speed = 300.0
 var vida = 100 
 var vida_maxima = 100 
 var bala_escena = preload("res://bala.tscn")
+var dano_escopeta: int = 15
+var recarga_escopeta: float = 2.0
+var historial_build = ActionHistoryStackScript.new()
+var ultimo_mensaje_build: String = "Sin mejoras aplicadas"
 
 # Variables de XP y Nivel con tu fórmula oficial
 var xp_actual = 0
@@ -13,7 +19,19 @@ var xp_para_siguiente_nivel = 5 # Nivel 1 -> 2 pide 5 XP iniciales
 func _ready():
 	$BarraVida.max_value = vida_maxima
 	$BarraVida.value = vida
+	$TimerEscopeta.wait_time = recarga_escopeta
 	actualizar_hud_xp()
+	actualizar_hud_build()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1:
+				aplicar_mejora("dano")
+			KEY_2:
+				aplicar_mejora("recarga")
+			KEY_Z:
+				deshacer_ultima_mejora()
 
 func _physics_process(delta):
 	var direction = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -66,7 +84,56 @@ func subir_nivel():
 	print("🎉 ¡SUBISTE DE NIVEL! Nivel actual: ", nivel_actual, " | XP requerida: ", xp_para_siguiente_nivel)
 	actualizar_hud_xp()
 
+func obtener_build() -> Dictionary:
+	return {
+		"dano_escopeta": dano_escopeta,
+		"recarga_escopeta": recarga_escopeta,
+	}
+
+func aplicar_mejora(tipo: String) -> bool:
+	if tipo != "dano" and tipo != "recarga":
+		ultimo_mensaje_build = "Mejora desconocida: " + tipo
+		actualizar_hud_build()
+		return false
+	historial_build.push(obtener_build())
+	if tipo == "dano":
+		dano_escopeta += 5
+		ultimo_mensaje_build = "Mejora aplicada: daño +5"
+	else:
+		recarga_escopeta = maxf(0.5, recarga_escopeta - 0.25)
+		$TimerEscopeta.wait_time = recarga_escopeta
+		ultimo_mensaje_build = "Mejora aplicada: recarga -0.25 s"
+	actualizar_hud_build()
+	return true
+
+func deshacer_ultima_mejora() -> bool:
+	var previo: Dictionary = historial_build.pop()
+	if previo.is_empty():
+		ultimo_mensaje_build = "Undo: historial vacío (sin cambios)"
+		actualizar_hud_build()
+		return false
+	dano_escopeta = int(previo["dano_escopeta"])
+	recarga_escopeta = float(previo["recarga_escopeta"])
+	$TimerEscopeta.wait_time = recarga_escopeta
+	ultimo_mensaje_build = "Undo LIFO: build anterior restaurado"
+	actualizar_hud_build()
+	return true
+
+func actualizar_hud_build() -> void:
+	if not is_inside_tree() or get_tree().current_scene == null:
+		return
+	var texto_build = get_tree().current_scene.get_node_or_null("HUD/PanelCheckpoint/TextoBuild")
+	if texto_build:
+		texto_build.text = "BUILD — Daño: %d | Recarga: %.2f s | Historial: %d\n%s" % [
+			dano_escopeta,
+			recarga_escopeta,
+			historial_build._data.size(),
+			ultimo_mensaje_build,
+		]
+
 func actualizar_hud_xp():
+	if not is_inside_tree() or get_tree().current_scene == null:
+		return
 	var barra_xp = get_tree().current_scene.get_node_or_null("HUD/BarraXP")
 	if barra_xp:
 		barra_xp.max_value = xp_para_siguiente_nivel
@@ -91,6 +158,7 @@ func _on_timer_escopeta_timeout():
 			distancia_minima = distancia
 			
 	var nueva_bala = bala_escena.instantiate()
+	nueva_bala.dano = dano_escopeta
 	get_parent().add_child(nueva_bala)
 	
 	nueva_bala.global_position = global_position

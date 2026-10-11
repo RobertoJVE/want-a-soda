@@ -1,10 +1,11 @@
 extends CharacterBody2D
 
-var speed = 150.0 
-var vida = 15 
+var speed = 115.0
+var vida = 30
 var dano = 2
 var attack_cooldown = 0.0 
 var player = null
+var derrotado := false
 
 # Precargamos la escena de la moneda de un centavo
 var moneda_escena = preload("res://moneda_xp.tscn")
@@ -13,6 +14,8 @@ func _ready():
 	player = get_tree().get_first_node_in_group("jugador")
 
 func _physics_process(delta):
+	if derrotado:
+		return
 	if attack_cooldown > 0:
 		attack_cooldown -= delta
 
@@ -34,6 +37,8 @@ func _physics_process(delta):
 				attack_cooldown = 1.0
 
 func recibir_dano(cantidad):
+	if derrotado:
+		return
 	vida -= cantidad
 	
 	$AnimatedSprite2D.modulate = Color(1, 0, 0)
@@ -41,10 +46,11 @@ func recibir_dano(cantidad):
 	tween.tween_property($AnimatedSprite2D, "modulate", Color(1, 1, 1), 0.2)
 	
 	if vida <= 0:
+		derrotado = true
 		# 75% de probabilidad de soltar el centavo (1 XP)
 		if randf() <= 0.75:
 			var nueva_moneda = moneda_escena.instantiate()
 			nueva_moneda.global_position = global_position
-			get_tree().current_scene.add_child(nueva_moneda)
-			
+			# Collision callbacks run while physics queries are flushing.
+			get_tree().current_scene.call_deferred("add_child", nueva_moneda)
 		queue_free()
