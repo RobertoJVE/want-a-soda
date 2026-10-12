@@ -2,6 +2,14 @@
 
 Vertical slice jugable en Godot 4.7 para demostrar estructuras de datos y recursión en el Checkpoint 2.
 
+## Historia y concepto
+
+La historia ocurre de noche en una colonia salvadoreña y toma el humor negro del meme «¿Querés gaseosa?». Amado Neftalí, un vigilante nocturno, protege a los vecinos de fiesteros, borrachos y otros peligros que van aumentando de dificultad. Al final lo espera el CIO de Salva Cola, que le ofrece una gaseosa. Amado quiere derrotarlo para liberar a la colonia y a sí mismo de esa amenaza.
+
+El juego se plantea como una supervivencia 2D vista desde arriba: Amado se mueve por la colonia mientras enfrenta oleadas, recoge monedas de experiencia y mejora su equipo. La Escopeta es su arma inicial y distintiva. El concepto original incluye armas como el Taser, el Garrafón de Agua, la Caña Rica y el Machete; pasivos como las Botas de vigilante y el Chaleco antibalas; y la Regia Chola como curación encontrada en el mundo. El inventario previsto admite hasta cinco armas y cinco pasivos.
+
+Esta versión de Checkpoint 2 demuestra movimiento, Escopeta, un tipo de enemigo, XP con elección de mejoras, cola de oleadas, Undo de mejoras y Taser recursivo. El inventario equipable, los demás enemigos y el CIO pertenecen al concepto y todavía no forman parte de la escena jugable. El diseño ampliado está en la [biblia del juego](docs/GAME_BIBLE.md).
+
 ## Abrir y ejecutar
 
 Versión verificada: **Godot 4.7.2 stable**, renderer GL Compatibility.
