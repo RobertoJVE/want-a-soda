@@ -67,7 +67,7 @@ La primera orden registra los `class_name` en la caché de importación local. L
 
 ### Alcance de la adaptación aprobada
 
-El curso autorizó usar **Undo de build**, **oleadas FIFO** y **Taser recursivo** en lugar de la pila de movimientos, los turnos por salas y la mazmorra recursiva del enunciado Python. No se entrega Python ni se afirma que esta versión tenga salas, árbol de mazmorra, turnos rotatorios o inventario equipable. La cola aporta dos operaciones adaptadas (`procesar_eventos_pendientes` y `contar_eventos_de_tipo`); el Taser adapta el cálculo de profundidad real y la marca del objetivo más profundo. La pila implementa `push`, `pop` y `peek`, pero no dos funciones adicionales de la Guía 5. Si la aprobación del profesor no cubre también esos detalles auxiliares, siguen siendo diferencias frente a la rúbrica original.
+El curso autorizó usar **Undo de build**, **oleadas FIFO** y **Taser recursivo** en lugar de la pila de movimientos, los turnos por salas y la mazmorra recursiva del enunciado Python. Para el Checkpoint 2 no se entrega Python ni se afirma que esta versión tenga salas, árbol de mazmorra, turnos rotatorios o inventario equipable. La cola aporta dos operaciones adaptadas (`procesar_eventos_pendientes` y `contar_eventos_de_tipo`); el Taser adapta el cálculo de profundidad real y la marca del objetivo más profundo. La pila implementa `push`, `pop` y `peek`, pero no dos funciones adicionales de la Guía 5. Si la aprobación del profesor no cubre también esos detalles auxiliares, siguen siendo diferencias frente a la rúbrica original.
 
 ## Alcance y responsabilidades asumidas
 
