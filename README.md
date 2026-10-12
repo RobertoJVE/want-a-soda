@@ -35,7 +35,7 @@ godot --headless --path . --script tests/checkpoint2/test_wave_schedule.gd
 godot --headless --path . --quit-after 360
 ```
 
-La primera orden registra los `class_name` en la caché de importación local. El runner original cubre 25 assertions de `SpawnQueue` y `ActionHistoryStack`. El runner de Checkpoint 2 cubre 17 assertions de eventos reales, mejoras/Undo y Taser con 0, 1 y 3 objetivos. El runner de XP/menú cubre 29 assertions: drop y pickup únicos, XP acumulado y sobrante, varias elecciones, pausa, mejoras reales, botón Undo, límite de recarga y nivel máximo.
+La primera orden registra los `class_name` en la caché de importación local. Los runners cubren, respectivamente, **25**, **22**, **29** y **14** assertions (90 en total): estructuras aisladas; integración de oleadas/Undo/Taser (incluidos 0, 1, 3 y 8 objetivos); XP/menú; y tiempo, empates, pausa, límite de spawns y capacidad de la cola. La última orden es una prueba de apertura de la escena. Resultados, trazas seleccionadas y cuatro capturas de una partida de la versión verificada: [evidencia de ejecución](docs/evidence/checkpoint2_validation_2026-10-11.md).
 
 ## Correspondencia académica
 
@@ -44,14 +44,25 @@ La primera orden registra los `class_name` en la caché de importación local. E
 - **Recursión:** `_encadenar_recursivo` aplica daño al objetivo actual y se llama con el vecino no visitado y `restantes - 1`. Los casos base son: límite alcanzado, objetivo nulo/liberado o ya visitado. Para E enemigos y K impactos (inicia en 3; límite duro `K <= 8`), la búsqueda actual cuesta O(K·E) tiempo y O(K) espacio de pila/visitados.
 - **Pausa/reinicio:** pausar congela el árbol sin vaciar estructuras; reanudar continúa el mismo orden. Reiniciar recrea la escena y, por decisión explícita, vacía cola e historial.
 
+### Fragmentos y decisiones técnicas
+
+- El cambio de build guarda primero el estado anterior: `historial_build.push(obtener_build())`; Undo usa `historial_build.pop()` y restaura daño, recarga y velocidad. `peek()` consulta la última entrada sin sacarla. La pila limita el historial a 64 snapshots; al superar ese límite elimina el más antiguo en O(H), con H ≤ 64.
+- El plan de oleadas se valida en orden `(time_s, sequence)`. `_cola.peek()` mantiene el evento al frente hasta que llega su tiempo y hay jugador/capacidad; `_cola.dequeue()` se llama solo cuando termina. `procesar_eventos_pendientes()` procesa hasta cinco spawns por frame y `contar_eventos_de_tipo()` consulta sin consumir la cola.
+- El Taser encuentra el primer enemigo válido y llama `_encadenar_recursivo(..., restantes - 1)` para cada salto. Termina con cero restantes, objetivo inválido/visitado o sin vecino elegible. El diccionario de visitados se crea en cada descarga, evitando repetición dentro de la cadena sin impedir descargas posteriores.
+- Un Undo **no** devuelve eventos a la cola: revierte solo el build. Pausar conserva tanto cola como historial; reiniciar la escena comienza ambos de nuevo. Estas decisiones evitan fingir un sistema de movimientos por salas que este juego no tiene.
+
+### Alcance de la adaptación aprobada
+
+El curso autorizó usar **Undo de build**, **oleadas FIFO** y **Taser recursivo** en lugar de la pila de movimientos, los turnos por salas y la mazmorra recursiva del enunciado Python. No se entrega Python ni se afirma que esta versión tenga salas, árbol de mazmorra, turnos rotatorios o inventario equipable. La cola sí aporta dos operaciones adaptadas (`procesar_eventos_pendientes` y `contar_eventos_de_tipo`); la pila implementa `push`, `pop` y `peek`, pero no dos funciones adicionales de la Guía 5. El Taser tiene casos base, profundidad acotada y visitados, pero no genera salas ni incluye dos adaptaciones de la Guía 7. Si la aprobación del profesor no cubre también esos detalles auxiliares, siguen siendo diferencias frente a la rúbrica original.
+
 ## Alcance y responsabilidades asumidas
 
 René Serrano mantiene enemigos, oleadas e integración de gameplay. Para desbloquear la entrega con el equipo ausente se hicieron cambios pequeños adicionales en áreas compartidas:
 
 - Gameplay/Guillermo: stats reales de bala/recarga/velocidad en `jugador(amado_neftali).gd`, menú visual basado en su rama `Guille`, panel en `hud.tscn`, escena principal e integración en `mundo.tscn`.
 - XP/arquitectura/Carlos: ganancia acumulada de XP, varias elecciones pendientes, nivel máximo y conexión del menú con la pila del build.
-- Algoritmos/Javier: consumo de las clases existentes Queue/Stack y nuevo Taser recursivo, sin cambiar las implementaciones originales.
-- QA/documentación/Roberto: este README y el runner integrado. No se modificaron los paquetes ya entregados bajo `docs/checkpoints/`.
+- Algoritmos/Javier: clases Queue/Stack, Taser recursivo con límite duro de ocho y pruebas integradas; se añadió `snapshot()` a Queue para consultar eventos sin consumirlos.
+- QA/documentación/Roberto: planificación y evidencia inicial; René/Codex actualizaron este README, runners y la evidencia de validación para la entrega, sin modificar los paquetes ya entregados bajo `docs/checkpoints/`.
 
 ## Limitaciones conocidas
 
@@ -59,6 +70,7 @@ René Serrano mantiene enemigos, oleadas e integración de gameplay. Para desblo
 - Los atajos `1`/`2`/`Z` siguen siendo una vía de demostración que no requiere XP. Falta decidir si se eliminan o se restringen a un modo de pruebas.
 - El botón Undo del menú está disponible al subir de nivel; fuera de ese momento se usa el atajo `Z`.
 - Se reutiliza un solo tipo de enemigo y el arte existente.
+- El HUD muestra el tamaño del historial y el último cambio, no una lista completa de acciones. No hay sistema de turnos con tres participantes, árbol de salas ni inventario equipable en esta escena.
 - No se incluye ejecutable exportado ni plantillas de exportación.
 
-La primera entrega del Checkpoint 2 se incorporó a `main` mediante PR #15; este paquete integra el menú de nivel y XP encima de esa base.
+La versión de gameplay usada para estas pruebas quedó en `main` tras los PR #15, #17, #18 y #19; merge SHA verificado: `2fbe39a164138776bd70f49586d13971a1f6ebe1`. El README y la evidencia de esta rama son una actualización documental posterior.
