@@ -10,6 +10,12 @@ El juego se plantea como una supervivencia 2D vista desde arriba: Amado se mueve
 
 Esta versión de Checkpoint 2 demuestra movimiento, Escopeta, un tipo de enemigo, XP con elección de mejoras, cola de oleadas, Undo de mejoras y Taser recursivo. El inventario equipable, los demás enemigos y el CIO pertenecen al concepto y todavía no forman parte de la escena jugable. El diseño ampliado está en la [biblia del juego](docs/GAME_BIBLE.md).
 
+## Checkpoint 1: paquete Python
+
+El [paquete histórico del Checkpoint 1](https://github.com/RobertoJVE/want-a-soda/tree/008bbbfb27c9e438541d116f74fb9fc2c1aa2ba6) reúne `main.py`, `inventario.py`, el diagrama de flujo, el documento con el concepto y el pseudocódigo, la evidencia de consola y un README con fragmentos del inventario. Para reproducirlo desde esa revisión, ejecuta `python main.py`.
+
+`main.py` importa `programa_principal` desde `inventario.py`. El README de aquella revisión aún menciona `inventario_final_final.py`, pero el nombre real del archivo es `inventario.py`. La salida de `python main.py` coincide con `evidencia_ejecucion.txt`.
+
 ## Abrir y ejecutar
 
 Versión verificada: **Godot 4.7.2 stable**, renderer GL Compatibility.
