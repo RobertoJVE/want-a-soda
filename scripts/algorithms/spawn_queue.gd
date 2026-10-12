@@ -51,6 +51,14 @@ func is_empty() -> bool:
 func size() -> int:
 	return _count
 
+## Copia los elementos pendientes en orden FIFO sin consumirlos.
+## Complejidad: O(n) tiempo y espacio; los diccionarios se copian en profundidad.
+func snapshot() -> Array:
+	var elementos: Array = []
+	for i in range(_count):
+		elementos.append(_buffer[(_head + i) % _buffer.size()])
+	return elementos.duplicate(true)
+
 ## Limpia la cola, liberando referencias y reseteando índices.
 ## Complejidad: O(1)
 func clear() -> void:

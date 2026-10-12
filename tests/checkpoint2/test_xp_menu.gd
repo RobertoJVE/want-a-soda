@@ -1,6 +1,7 @@
 extends SceneTree
 
 const WorldScene = preload("res://mundo.tscn")
+const EnemyScene = preload("res://enemigo(gordo_bolito).tscn")
 
 var _passed := 0
 var _failed := 0
@@ -22,7 +23,9 @@ func _run() -> void:
 	var build_inicial: Dictionary = jugador.obtener_build()
 
 	# DD-013: derrota y pickup garantizados, sin duplicar XP por dos señales.
-	var enemigo = mundo.get_node("Enemigo(gordo_bolito)")
+	var enemigo = EnemyScene.instantiate()
+	enemigo.global_position = Vector2(10000, 10000)
+	mundo.add_child(enemigo)
 	enemigo.recibir_dano(enemigo.vida)
 	enemigo.recibir_dano(1)
 	await process_frame
