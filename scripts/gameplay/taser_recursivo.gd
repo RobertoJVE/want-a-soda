@@ -28,7 +28,7 @@ func disparar() -> Array[Node]:
 			candidatos.append(nodo)
 	ultimo_resultado = ejecutar_cadena(jugador.global_position, candidatos)
 	_dibujar_cadena(jugador.global_position, ultimo_resultado)
-	_actualizar_hud("TASER — objetivos: %d/%d" % [ultimo_resultado.size(), max_targets])
+	_actualizar_hud("TASER — objetivos: %d/%d" % [ultimo_resultado.size(), clampi(max_targets, 0, MAX_TARGETS)])
 	return ultimo_resultado
 
 func ejecutar_cadena(origen: Vector2, candidatos: Array[Node]) -> Array[Node]:

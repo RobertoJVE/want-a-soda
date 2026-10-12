@@ -31,6 +31,7 @@ godot --headless --editor --path . --quit
 godot --headless --path . --script tests/algorithms/test_runner.gd
 godot --headless --path . --script tests/checkpoint2/test_runner_checkpoint2.gd
 godot --headless --path . --script tests/checkpoint2/test_xp_menu.gd
+godot --headless --path . --script tests/checkpoint2/test_wave_schedule.gd
 godot --headless --path . --quit-after 360
 ```
 
@@ -38,9 +39,9 @@ La primera orden registra los `class_name` en la caché de importación local. E
 
 ## Correspondencia académica
 
-- **Cola FIFO:** `WaveManager` encola W01–W05 y `dequeue()` despacha y genera cada enemigo en ese orden. `enqueue` y `dequeue` cuestan O(1) amortizado; crecer el buffer cuesta O(n).
+- **Cola FIFO:** `WaveManager` programa W01–W05 por tiempo y secuencia. W02 y W03 empatan en tiempo y mantienen su orden; W03 muestra un aviso además de generar un enemigo. El reloj se detiene con la pausa. Un salto de tiempo genera como máximo cinco enemigos por frame y nunca supera 50 enemigos activos: lo pendiente queda al frente de la cola. El HUD muestra el siguiente evento y el último efecto. `enqueue` y `dequeue` cuestan O(1) amortizado; crecer el buffer cuesta O(n).
 - **Pila LIFO:** antes de cada mejora real se guarda una copia profunda del daño, la recarga y la velocidad. `peek` consulta y `pop` restaura el último build. Push/pop son O(1) amortizado, más O(b) por copiar el build.
-- **Recursión:** `_encadenar_recursivo` aplica daño al objetivo actual y se llama con el vecino no visitado y `restantes - 1`. Los casos base son: límite alcanzado, objetivo nulo/liberado o ya visitado. Para E enemigos y K impactos (`K <= 3`), la búsqueda actual cuesta O(K·E) tiempo y O(K) espacio de pila/visitados.
+- **Recursión:** `_encadenar_recursivo` aplica daño al objetivo actual y se llama con el vecino no visitado y `restantes - 1`. Los casos base son: límite alcanzado, objetivo nulo/liberado o ya visitado. Para E enemigos y K impactos (inicia en 3; límite duro `K <= 8`), la búsqueda actual cuesta O(K·E) tiempo y O(K) espacio de pila/visitados.
 - **Pausa/reinicio:** pausar congela el árbol sin vaciar estructuras; reanudar continúa el mismo orden. Reiniciar recrea la escena y, por decisión explícita, vacía cola e historial.
 
 ## Alcance y responsabilidades asumidas
