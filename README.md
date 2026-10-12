@@ -12,9 +12,9 @@ Esta versión de Checkpoint 2 demuestra movimiento, Escopeta, un tipo de enemigo
 
 ## Checkpoint 1: paquete Python
 
-El [paquete histórico del Checkpoint 1](https://github.com/RobertoJVE/want-a-soda/tree/008bbbfb27c9e438541d116f74fb9fc2c1aa2ba6) reúne `main.py`, `inventario.py`, el diagrama de flujo, el documento con el concepto y el pseudocódigo, la evidencia de consola y un README con fragmentos del inventario. Para reproducirlo desde esa revisión, ejecuta `python main.py`.
+El [paquete del Checkpoint 1](docs/checkpoints/checkpoint1/README.md) reúne `main.py`, `inventario.py`, un diagrama de flujo con pseudocódigo, el documento del concepto y la evidencia de consola. Para reproducirlo, entra en esa carpeta y ejecuta `python main.py`.
 
-`main.py` importa `programa_principal` desde `inventario.py`. El README de aquella revisión aún menciona `inventario_final_final.py`, pero el nombre real del archivo es `inventario.py`. La salida de `python main.py` coincide con `evidencia_ejecucion.txt`.
+`main.py` importa `programa_principal` desde `inventario.py`, y su salida coincide con `evidencia_ejecucion.txt`. La [revisión histórica original](https://github.com/RobertoJVE/want-a-soda/tree/008bbbfb27c9e438541d116f74fb9fc2c1aa2ba6) permanece disponible para comparar la entrega anterior.
 
 ## Abrir y ejecutar
 
