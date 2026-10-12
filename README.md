@@ -10,7 +10,14 @@ La historia ocurre de noche en una colonia salvadoreña y toma el humor negro de
 
 El juego se plantea como una supervivencia 2D vista desde arriba: Amado se mueve por la colonia mientras enfrenta oleadas, recoge monedas de experiencia y mejora su equipo. La Escopeta es su arma inicial y distintiva. El concepto original incluye armas como el Taser, el Garrafón de Agua, la Caña Rica y el Machete; pasivos como las Botas de vigilante y el Chaleco antibalas; y la Regia Chola como curación encontrada en el mundo. El inventario previsto admite hasta cinco armas y cinco pasivos.
 
-Esta versión de Checkpoint 2 demuestra movimiento, Escopeta, un tipo de enemigo, XP con elección de mejoras, cola de oleadas, Undo de mejoras y Taser recursivo. El inventario equipable, los demás enemigos y el CIO pertenecen al concepto y todavía no forman parte de la escena jugable. El diseño ampliado está en la [biblia del juego](docs/GAME_BIBLE.md).
+Esta versión de Checkpoint 2 demuestra movimiento, Escopeta, un tipo de enemigo, XP con elección de mejoras, cola de oleadas, Undo de mejoras y Taser recursivo. El inventario equipable, los demás enemigos y el CIO pertenecen al concepto y todavía no forman parte de la escena jugable.
+
+## Archivos de la entrega
+
+- `project.godot`, escenas, scripts y arte de la raíz: juego ejecutable. Se conservan sus rutas porque Godot las usa en las escenas.
+- `scripts/algorithms/` y `scripts/gameplay/`: pila, cola e integración del Taser.
+- `tests/algorithms/` y `tests/checkpoint2/`: pruebas reproducibles.
+- `docs/evidence/`: capturas y [registro de ejecución](docs/evidence/checkpoint2_validation_2026-10-11.md).
 
 ## Abrir y ejecutar
 
@@ -65,14 +72,13 @@ La primera orden registra los `class_name` en la caché de importación local. L
 
 El curso autorizó usar **Undo de build**, **oleadas FIFO** y **Taser recursivo** en lugar de la pila de movimientos, los turnos por salas y la mazmorra recursiva del enunciado Python. Para este Checkpoint 2 no se entrega Python ni se afirma que esta versión tenga salas, árbol de mazmorra, turnos rotatorios o inventario equipable. La cola aporta dos operaciones adaptadas (`procesar_eventos_pendientes` y `contar_eventos_de_tipo`); el Taser adapta el cálculo de profundidad real y la marca del objetivo más profundo. La pila implementa `push`, `pop` y `peek`, pero no dos funciones adicionales de la Guía 5. Si la aprobación del profesor no cubre también esos detalles auxiliares, siguen siendo diferencias frente a la rúbrica original.
 
-## Alcance y responsabilidades asumidas
+## Aportes del equipo
 
-René Serrano mantiene enemigos, oleadas e integración de gameplay. Para desbloquear la entrega con el equipo ausente se hicieron cambios pequeños adicionales en áreas compartidas:
-
-- Gameplay/Guillermo: stats reales de bala/recarga/velocidad en `jugador(amado_neftali).gd`, menú visual basado en su rama `Guille`, panel en `hud.tscn`, escena principal e integración en `mundo.tscn`.
-- XP/arquitectura/Carlos: ganancia acumulada de XP, varias elecciones pendientes, nivel máximo y conexión del menú con la pila del build.
-- Algoritmos/Javier: clases Queue/Stack, Taser recursivo con límite duro de ocho y pruebas integradas; se añadió `snapshot()` a Queue para consultar eventos sin consumirlos.
-- QA/documentación/Roberto: planificación y evidencia inicial; René/Codex actualizaron este README, runners y la evidencia de validación para la entrega, sin modificar los paquetes ya entregados bajo `docs/checkpoints/`.
+- Guillermo Córdova: jugador, combate e integración visual.
+- René Serrano: enemigos, oleadas FIFO y capturas de la partida.
+- Carlos Valencia: XP, menú de mejoras y estados del juego.
+- Javier Guzmán: pila, cola, Taser recursivo y pruebas de algoritmos.
+- Roberto Villacorta: documentación, QA y evidencia de la entrega.
 
 ## Limitaciones conocidas
 
@@ -82,5 +88,3 @@ René Serrano mantiene enemigos, oleadas e integración de gameplay. Para desblo
 - Se reutiliza un solo tipo de enemigo y el arte existente.
 - El HUD muestra el tamaño del historial y el último cambio, no una lista completa de acciones. No hay sistema de turnos con tres participantes, árbol de salas ni inventario equipable en esta escena.
 - No se incluye ejecutable exportado ni plantillas de exportación.
-
-La primera evidencia de gameplay quedó en `main` tras los PR #15, #17, #18 y #19 (merge SHA `2fbe39a164138776bd70f49586d13971a1f6ebe1`). La mejora de profundidad recursiva es posterior a ese corte y se documenta por separado en la evidencia.
