@@ -68,10 +68,12 @@ func _test_taser_recursivo() -> void:
 	taser.max_targets = 3
 	taser.alcance_salto = 100.0
 	_assert("caso 0 objetivos", taser.ejecutar_cadena(Vector2.ZERO, []).is_empty())
+	_assert("cero objetivos reporta profundidad cero", taser.profundidad_real == 0 and taser.obtener_objetivo_mas_profundo() == null and taser.ultimo_motivo_corte == "sin_objetivo")
 	var uno := FakeEnemy.new()
 	uno.position = Vector2(10, 0)
 	var cadena_uno: Array[Node] = taser.ejecutar_cadena(Vector2.ZERO, [uno])
 	_assert("caso 1 objetivo", cadena_uno.size() == 1 and uno.vida == 90)
+	_assert("un salto marca al objetivo más profundo", taser.profundidad_real == 1 and taser.obtener_objetivo_mas_profundo() == uno)
 	var a := FakeEnemy.new()
 	var b := FakeEnemy.new()
 	var c := FakeEnemy.new()
@@ -80,6 +82,7 @@ func _test_taser_recursivo() -> void:
 	c.position = Vector2(50, 0)
 	var cadena_tres: Array[Node] = taser.ejecutar_cadena(Vector2.ZERO, [a, b, c])
 	_assert("caso 3 objetivos", cadena_tres.size() == 3)
+	_assert("tres saltos alcanzan profundidad tres", taser.profundidad_real == 3 and taser.obtener_objetivo_mas_profundo() == c and taser.ultimo_motivo_corte == "limite")
 	_assert("cada enemigo recibe daño real", a.vida == 90 and b.vida == 90 and c.vida == 90)
 	_assert("visited evita repeticiones", a.impactos == 1 and b.impactos == 1 and c.impactos == 1)
 	var ocho: Array[Node] = []
@@ -90,6 +93,7 @@ func _test_taser_recursivo() -> void:
 	taser.max_targets = 8
 	var cadena_ocho := taser.ejecutar_cadena(Vector2.ZERO, ocho)
 	_assert("caso 8 objetivos", cadena_ocho.size() == 8)
+	_assert("profundidad ocho señala el último objetivo", taser.profundidad_real == 8 and taser.obtener_objetivo_mas_profundo() == ocho[7] and taser.ultimo_motivo_corte == "limite")
 	var todos_una_vez := true
 	for enemigo in ocho:
 		todos_una_vez = todos_una_vez and enemigo.impactos == 1
@@ -98,9 +102,11 @@ func _test_taser_recursivo() -> void:
 	_assert("límite duro de 8", taser.ejecutar_cadena(Vector2.ZERO, ocho).size() == 8)
 	taser.max_targets = 0
 	_assert("límite cero no impacta", taser.ejecutar_cadena(Vector2.ZERO, ocho).is_empty())
+	_assert("descarga nueva reinicia el análisis recursivo", taser.profundidad_real == 0 and taser.obtener_objetivo_mas_profundo() == null and taser.ultimo_motivo_corte == "limite")
 	taser.max_targets = 3
 	taser.alcance_salto = 5.0
 	_assert("fuera de radio corta la cadena", taser.ejecutar_cadena(Vector2.ZERO, [a, b]).size() == 1)
+	_assert("corte por alcance conserva la profundidad real", taser.profundidad_real == 1 and taser.obtener_objetivo_mas_profundo() == a and taser.ultimo_motivo_corte == "fuera_de_alcance")
 	taser.free()
 	uno.free()
 	a.free()

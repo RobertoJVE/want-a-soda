@@ -95,3 +95,21 @@ Las capturas muestran una mejora y su Undo. La segunda mejora y el orden LIFO de
 ## Equivalencias y límites
 
 El profesor aprobó pila de Undo de build, cola FIFO de oleadas y Taser recursivo como sustituciones de las mecánicas Python originales. La prueba integrada demuestra efectos reales en el juego y los casos vacíos. No demuestra salas, turnos rotatorios ni inventario equipable; esas diferencias se declaran en el README.
+
+## Validación posterior: profundidad recursiva
+
+La primera ejecución de este documento corresponde al merge `2fbe39a` y conserva su total histórico de **90/90**. En la rama posterior `feature/checkpoint2-recursion-evidence`, basada en `main` `0f466c7`, se añadieron seis assertions sobre profundidad real, objetivo final, reinicio del análisis y motivo de corte. El runner integrado pasó de **22/22 a 28/28**; los otros tres conservaron 25/25, 29/29 y 14/14. Total nuevo: **96/96**. La importación y el smoke test de la escena terminaron con código de salida 0.
+
+Extractos de la nueva consola:
+
+```text
+  OK  cero objetivos reporta profundidad cero
+  OK  un salto marca al objetivo más profundo
+  OK  tres saltos alcanzan profundidad tres
+  OK  profundidad ocho señala el último objetivo
+  OK  descarga nueva reinicia el análisis recursivo
+  OK  corte por alcance conserva la profundidad real
+Total: 28 | PASAN: 28 | FALLAN: 0
+```
+
+[Captura de profundidad 3 y objetivo final marcado](checkpoint2_recursion_depth.png): René comprobó visualmente el HUD «3/3 | prof. 3 | fin: limite» y el anillo amarillo sobre el último enemigo. Esta captura pertenece a la rama posterior, no a la ejecución original de 90 pruebas.
