@@ -125,7 +125,9 @@ func _procesar_un_spawn(ignorar_tiempo: bool) -> bool:
 	var indice_en_evento := int(evento["count"]) - int(evento["remaining"])
 	var desplazamiento := float(indice_en_evento) - (float(evento["count"]) - 1.0) / 2.0
 	var direccion := Vector2.from_angle(float(evento["angle"]) + desplazamiento * 0.25)
-	nuevo_enemigo.global_position = jugador.global_position + direccion * radio_spawn
+	var posicion: Vector2 = jugador.global_position + Vector2(direccion.x * radio_spawn, direccion.y * 170.0)
+	posicion.y = clampf(posicion.y, 355.0, 735.0)
+	nuevo_enemigo.global_position = posicion
 	get_parent().add_child(nuevo_enemigo)
 	evento["remaining"] = int(evento["remaining"]) - 1
 	if int(evento["remaining"]) == 0:

@@ -22,6 +22,25 @@ func _run() -> void:
 	var jugador = mundo.get_node("Jugador(Amado Neftali)")
 	var controlador = mundo.get_node("CheckpointController")
 	var hud = mundo.get_node("HUD")
+	var mapa = mundo.get_node("MapaHorizontal")
+	mapa._actualizar_tramos()
+	_assert("mapa mantiene tres tramos horizontales", mapa._tramos.size() == 3)
+	_assert("tramo tiene límites superior e inferior", mapa._tramos[0].has_node("BordeSuperior") and mapa._tramos[0].has_node("BordeInferior"))
+	jugador.global_position.x += mapa.ANCHO
+	mapa._actualizar_tramos()
+	_assert("tramos cambian al cruzar horizontalmente", mapa._tramos.has(2) and not mapa._tramos.has(-1))
+	jugador.global_position.x += mapa.ANCHO
+	mapa._actualizar_tramos()
+	var fondo_c = mapa._tramos[2].get_node("Fondo")
+	var fondo_d = mapa._tramos[3].get_node("Fondo")
+	_assert("tercer y cuarto panel aparecen en orden", fondo_c.texture.resource_path.ends_with("colonia_c.png") and fondo_d.texture.resource_path.ends_with("colonia_d.png"))
+	_assert("panel D usa la ilustración reemplazada", fondo_d.texture.get_size() == Vector2(1024, 572))
+	_assert("paneles de tamaño distinto cubren el mismo tramo", (fondo_c.texture.get_size() * fondo_c.scale).is_equal_approx(Vector2(mapa.ANCHO, mapa.ALTO)) and (fondo_d.texture.get_size() * fondo_d.scale).is_equal_approx(Vector2(mapa.ANCHO, mapa.ALTO)))
+	jugador.global_position.x -= mapa.ANCHO * 2.0
+	mapa._actualizar_tramos()
+	var muestra_enemigo = EnemyScene.instantiate()
+	_assert("jugador y enemigo tienen escala visual reducida", jugador.scale == Vector2(0.7, 0.7) and muestra_enemigo.scale == Vector2(0.6, 0.6))
+	muestra_enemigo.free()
 	jugador.actualizar_hud_vida()
 	_assert("HUD académico oculto", not hud.get_node("PanelCheckpoint").visible)
 	_assert("HUD jugable muestra vida", hud.get_node("TextoVida").text == "Vida: 100/100")
@@ -45,7 +64,7 @@ func _run() -> void:
 	generador._process(0.016)
 	_assert("segunda oleada programada", generador.numero_oleada == 2 and generador.pendientes() == 5)
 	_assert("HUD anuncia segunda oleada", hud.get_node("TextoOleada").text == "Oleada 2")
-	var spawns_en_radio := true
+	var spawns_en_calle := true
 	var spawns_sin_solaparse := true
 	for oleada in range(2, 10):
 		while generador.pendientes() > 0:
@@ -53,14 +72,14 @@ func _run() -> void:
 		var enemigos_oleada := get_nodes_in_group("enemigo")
 		for i in range(enemigos_oleada.size()):
 			for j in range(i + 1, enemigos_oleada.size()):
-				if enemigos_oleada[i].global_position.distance_to(enemigos_oleada[j].global_position) < 45.0:
+				if enemigos_oleada[i].global_position.distance_to(enemigos_oleada[j].global_position) < 30.0:
 					spawns_sin_solaparse = false
 		for enemigo in enemigos_oleada:
-			if not is_equal_approx(enemigo.global_position.distance_to(jugador.global_position), generador.radio_spawn):
-				spawns_en_radio = false
+			if absf(enemigo.global_position.x - jugador.global_position.x) > generador.radio_spawn + 0.1 or enemigo.global_position.y < 355.0 or enemigo.global_position.y > 735.0:
+				spawns_en_calle = false
 			enemigo.free()
 		generador._process(0.016)
-	_assert("oleadas 2 a 9 generan cerca del jugador", spawns_en_radio and generador.numero_oleada == 10)
+	_assert("oleadas 2 a 9 generan dentro de la calle", spawns_en_calle and generador.numero_oleada == 10)
 	_assert("oleadas múltiples no superponen enemigos", spawns_sin_solaparse)
 	var lejano := FakeEnemy.new()
 	lejano.global_position = jugador.global_position + Vector2(2000, 0)

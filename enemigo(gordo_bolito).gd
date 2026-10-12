@@ -3,7 +3,6 @@ extends CharacterBody2D
 var speed = 115.0
 var vida = 30
 var dano = 2
-var attack_cooldown = 0.0 
 var player = null
 var derrotado := false
 
@@ -13,13 +12,11 @@ var moneda_escena = preload("res://moneda_xp.tscn")
 func _ready():
 	player = get_tree().get_first_node_in_group("jugador")
 
-func _physics_process(delta):
+func _physics_process(_delta):
 	if derrotado:
 		return
-	if attack_cooldown > 0:
-		attack_cooldown -= delta
 
-	if player:
+	if is_instance_valid(player):
 		var direction = global_position.direction_to(player.global_position)
 		velocity = direction * speed
 		move_and_slide()
@@ -28,13 +25,8 @@ func _physics_process(delta):
 			$AnimatedSprite2D.flip_h = direction.x < 0
 		$AnimatedSprite2D.play("default")
 		
-		for i in get_slide_collision_count():
-			var colision = get_slide_collision(i)
-			var cuerpo_chocado = colision.get_collider()
-			
-			if cuerpo_chocado and cuerpo_chocado.is_in_group("jugador") and attack_cooldown <= 0:
-				cuerpo_chocado.recibir_dano(dano)
-				attack_cooldown = 1.0
+		if player.has_method("recibir_dano_contacto") and global_position.distance_to(player.global_position) <= 50.0:
+			player.recibir_dano_contacto(dano)
 
 func recibir_dano(cantidad):
 	if derrotado:

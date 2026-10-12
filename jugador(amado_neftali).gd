@@ -8,6 +8,8 @@ var speed = 300.0
 var vida = 100 
 var vida_maxima = 100 
 var derrotado := false
+@export var intervalo_dano_contacto: float = 0.4
+var _contacto_proximo_en: float = 0.0
 var bala_escena = preload("res://bala.tscn")
 var dano_escopeta: int = 15
 var recarga_escopeta: float = 2.0
@@ -35,6 +37,7 @@ func _ready():
 	actualizar_hud_vida()
 
 func _physics_process(delta):
+	_contacto_proximo_en = maxf(0.0, _contacto_proximo_en - delta)
 	if derrotado:
 		return
 	var direction = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -49,6 +52,13 @@ func _physics_process(delta):
 	else:
 		$AnimatedSprite2D.stop()
 		$AnimatedSprite2D.frame = 0
+
+func recibir_dano_contacto(cantidad: int) -> bool:
+	if derrotado or cantidad <= 0 or _contacto_proximo_en > 0.0:
+		return false
+	_contacto_proximo_en = maxf(intervalo_dano_contacto, 0.01)
+	recibir_dano(cantidad)
+	return true
 
 func recibir_dano(cantidad):
 	if derrotado or cantidad <= 0:

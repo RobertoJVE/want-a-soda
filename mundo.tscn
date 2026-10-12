@@ -6,11 +6,16 @@
 [ext_resource type="Script" uid="uid://syml5is1eft3" path="res://scripts/gameplay/taser_recursivo.gd" id="5_taser"]
 [ext_resource type="Script" uid="uid://dgmhury68nomu" path="res://scripts/gameplay/checkpoint_controller.gd" id="6_controller"]
 [ext_resource type="PackedScene" uid="uid://6gvv5qm3ere4" path="res://menu_nivel.tscn" id="7_menu"]
+[ext_resource type="Script" path="res://scripts/gameplay/mapa_horizontal.gd" id="8_mapa"]
 
 [node name="Mundo" type="Node2D" unique_id=821478606]
 
+[node name="MapaHorizontal" type="Node2D" parent="."]
+script = ExtResource("8_mapa")
+
 [node name="Jugador(Amado Neftali)" parent="." unique_id=1229539603 instance=ExtResource("2_fw4w5")]
-position = Vector2(571, 345)
+position = Vector2(800, 550)
+scale = Vector2(0.7, 0.7)
 
 [node name="GeneradorEnemigos" type="Node" parent="." unique_id=957432162]
 script = ExtResource("3_fw4w5")

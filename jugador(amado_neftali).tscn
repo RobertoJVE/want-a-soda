@@ -57,6 +57,7 @@ bg_color = Color(0.71740246, 0, 0.041178487, 1)
 [node name="Jugador(Amado Neftali)" type="CharacterBody2D" unique_id=1229539603 groups=["jugador"]]
 motion_mode = 1
 safe_margin = 1.353
+collision_layer = 2
 script = ExtResource("1_by24i")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=902685793]

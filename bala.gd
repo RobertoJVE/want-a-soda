@@ -4,6 +4,7 @@ var speed = 400.0
 var direction = Vector2.ZERO
 var dano = 15
 var objetivo = null # <--- Nueva variable para saber a quién perseguimos
+var _impacto_resuelto := false
 
 func _physics_process(delta):
 	# La bala avanza en su dirección y rota
@@ -20,9 +21,12 @@ func _physics_process(delta):
 			$AnimatedSprite2D.play("default") # ¡Que se abra en pedazos!
 
 func _on_body_entered(body):
+	if _impacto_resuelto:
+		return
 	print("💥 La bala chocó físicamente contra: ", body.name)
 	
 	if body.is_in_group("enemigo"):
+		_impacto_resuelto = true
 		print("🎯 ¡Es un enemigo! Haciendo daño y destruyendo la bala...")
 		body.recibir_dano(dano)
 		queue_free()
