@@ -5,16 +5,13 @@ const MAX_TARGETS := 8
 
 @export var dano: int = 10
 @export var max_targets: int = 3
+@export var alcance_inicial: float = 360.0
 @export var alcance_salto: float = 360.0
 
 var ultimo_resultado: Array[Node] = []
 var profundidad_real: int = 0
 var ultimo_objetivo_profundo_id: int = 0
 var ultimo_motivo_corte: String = "sin_descarga"
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
-		disparar()
 
 func _on_timer_timeout() -> void:
 	disparar()
@@ -44,6 +41,9 @@ func ejecutar_cadena(origen: Vector2, candidatos: Array[Node]) -> Array[Node]:
 	var visitados: Dictionary = {}
 	var resultado: Array[Node] = []
 	var primero := _buscar_mas_cercano(origen, candidatos, visitados)
+	if primero != null and origen.distance_to(primero.global_position) > alcance_inicial:
+		ultimo_motivo_corte = "fuera_de_alcance"
+		return resultado
 	_encadenar_recursivo(
 		primero,
 		candidatos,
