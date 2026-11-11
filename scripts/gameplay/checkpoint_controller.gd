@@ -36,6 +36,9 @@ func activar_derrota() -> void:
 	if _derrota_activa:
 		return
 	_derrota_activa = true
+	var arboles = get_parent().get_node_or_null("HUD/PanelArboles")
+	if arboles != null and arboles.visible:
+		arboles._cerrar()
 	get_tree().paused = true
 	var panel = get_parent().get_node_or_null("HUD/PanelDerrota")
 	if panel:
@@ -56,10 +59,10 @@ func _actualizar_estado(estado: String) -> void:
 	var controles = get_tree().current_scene.get_node_or_null("HUD/TextoControles")
 	if controles:
 		if estado == "PAUSA":
-			controles.text = "PAUSA — P continuar | R reiniciar"
+			controles.text = "PAUSA — P continuar | R reiniciar | F3 árboles"
 		elif estado == "MEJORA":
 			controles.text = "Elige una mejora para continuar"
 		elif estado == "DERROTA":
 			controles.text = "DERROTA — R reiniciar"
 		else:
-			controles.text = "P pausa"
+			controles.text = "P pausa | F3 árboles"

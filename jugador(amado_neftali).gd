@@ -1,6 +1,8 @@
 extends CharacterBody2D
 
 signal murio
+signal mejora_confirmada(id: int)
+var _confirmaciones_mejora := 0
 
 const ActionHistoryStackScript = preload("res://scripts/algorithms/action_history_stack.gd")
 
@@ -106,6 +108,9 @@ func _abrir_mejora_pendiente() -> void:
 	var menu = get_node_or_null("../MenuNivel")
 	if menu == null or menu.visible:
 		return
+	var panel_arboles = get_node_or_null("../HUD/PanelArboles")
+	if panel_arboles != null and panel_arboles.visible:
+		panel_arboles._cerrar()
 	menu.abrir(recarga_escopeta > 0.5)
 	_establecer_pausa_mejora(true)
 
@@ -113,6 +118,8 @@ func _on_mejora_seleccionada(tipo: String) -> void:
 	if elecciones_pendientes <= 0 or not aplicar_mejora(tipo):
 		return
 	elecciones_pendientes -= 1
+	_confirmaciones_mejora += 1
+	mejora_confirmada.emit(_confirmaciones_mejora)
 	var menu = get_node_or_null("../MenuNivel")
 	if menu == null:
 		return

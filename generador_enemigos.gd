@@ -2,6 +2,7 @@ class_name WaveManager
 extends Node
 
 signal estado_cola_cambio(programados: Array, ejecutados: Array, pendientes: int)
+signal enemigo_creado(enemigo: Node)
 
 const SpawnQueueScript = preload("res://scripts/algorithms/spawn_queue.gd")
 const ENEMIGO_ESCENA = preload("res://enemigo(gordo_bolito).tscn")
@@ -129,6 +130,7 @@ func _procesar_un_spawn(ignorar_tiempo: bool) -> bool:
 	posicion.y = clampf(posicion.y, 355.0, 735.0)
 	nuevo_enemigo.global_position = posicion
 	get_parent().add_child(nuevo_enemigo)
+	enemigo_creado.emit(nuevo_enemigo)
 	evento["remaining"] = int(evento["remaining"]) - 1
 	if int(evento["remaining"]) == 0:
 		_cola.dequeue()

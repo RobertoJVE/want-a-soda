@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://cn3leyhok70d0"]
 
+[ext_resource type="Script" path="res://scripts/ui/tree_demo_panel.gd" id="tree_panel_script"]
+
 [sub_resource type="LabelSettings" id="LabelSettings_aou4a"]
 
 [node name="HUD" type="CanvasLayer" unique_id=1706278198]
@@ -109,3 +111,61 @@ offset_top = 333.0
 offset_right = 701.0
 offset_bottom = 386.0
 text = "Reintentar"
+
+[node name="PanelArboles" type="ColorRect" parent="."]
+visible = false
+offset_left = 728.0
+offset_top = 52.0
+offset_right = 1144.0
+offset_bottom = 625.0
+color = Color(0.03, 0.05, 0.09, 0.94)
+script = ExtResource("tree_panel_script")
+
+[node name="Scroll" type="ScrollContainer" parent="PanelArboles"]
+offset_left = 10.0
+offset_top = 6.0
+offset_right = 406.0
+offset_bottom = 519.0
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="PanelArboles/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Titulo" type="Label" parent="PanelArboles/Scroll/VBox"]
+text = "ÁRBOLES · F3 · MODO DEMO · rueda ↓"
+
+[node name="Arbol" type="Label" parent="PanelArboles/Scroll/VBox"]
+text = "Cargando objetivos..."
+
+[node name="Estado" type="Label" parent="PanelArboles/Scroll/VBox"]
+text = "Sin eventos"
+autowrap_mode = 2
+
+[node name="Bloqueada" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Intentar misión bloqueada: derrotar 5"
+
+[node name="Baja" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Demo: derrotar bolito real"
+
+[node name="Recoger" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Demo: recoger moneda real"
+
+[node name="Lejos" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Decisión: lejos → acercarse"
+
+[node name="Retirar" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Decisión: 15 HP → retroceder"
+
+[node name="Atacar" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Decisión: listo → atacar"
+
+[node name="Esperar" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Decisión: cooldown → esperar"
+
+[node name="Cerrar" type="Button" parent="PanelArboles"]
+offset_left = 10.0
+offset_top = 530.0
+offset_right = 406.0
+offset_bottom = 564.0
+text = "Cerrar demo (F3)"
