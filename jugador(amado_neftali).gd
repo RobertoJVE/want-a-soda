@@ -163,6 +163,9 @@ func aplicar_mejora(tipo: String) -> bool:
 	else:
 		speed *= 1.2
 		ultimo_mensaje_build = "Mejora aplicada: velocidad +20%"
+	var mundo = get_parent()
+	if mundo != null and "estado" in mundo and mundo.estado != null:
+		mundo.estado.jugador["build"] = obtener_build()
 	actualizar_hud_build()
 	return true
 
@@ -177,6 +180,9 @@ func deshacer_ultima_mejora() -> bool:
 	speed = float(previo["speed"])
 	$TimerEscopeta.wait_time = recarga_escopeta
 	ultimo_mensaje_build = "Undo LIFO: build anterior restaurado"
+	var mundo = get_parent()
+	if mundo != null and "estado" in mundo and mundo.estado != null:
+		mundo.estado.jugador["build"] = obtener_build()
 	actualizar_hud_build()
 	return true
 

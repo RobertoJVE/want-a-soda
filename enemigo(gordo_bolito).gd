@@ -18,6 +18,7 @@ var vida_maxima := 30
 var cooldown_ataque_restante := 0.0
 var retroceso_restante := 0.0
 var _direccion_retroceso := Vector2.RIGHT
+var _sentido_deslizamiento := 0.0
 var arbol_decision = DecisionTreeScript.new()
 var ultima_decision: Dictionary = {}
 var ultimo_dano_aceptado := false
@@ -49,8 +50,26 @@ func _physics_process(delta):
 	ultimo_dano_aceptado = false
 	match resultado["action_id"]:
 		"acercarse":
-			velocity = global_position.direction_to(player.global_position) * speed
+			var dir_objetivo := global_position.direction_to(player.global_position)
+			velocity = dir_objetivo * speed
 			move_and_slide()
+
+			# Si choca contra un obstáculo fijo, se desliza por la orilla estilo Vampire Survivors
+			var choco_obstaculo := false
+			for i in range(get_slide_collision_count()):
+				var col := get_slide_collision(i)
+				if col.get_collider() is StaticBody2D:
+					choco_obstaculo = true
+					var normal := col.get_normal()
+					var tangente := Vector2(-normal.y, normal.x)
+					if _sentido_deslizamiento == 0.0:
+						_sentido_deslizamiento = 1.0 if tangente.dot(dir_objetivo) >= 0.0 else -1.0
+					velocity = (tangente * _sentido_deslizamiento - normal * 0.15).normalized() * speed
+					move_and_slide()
+					break
+			if not choco_obstaculo:
+				_sentido_deslizamiento = 0.0
+
 			if velocity.x != 0.0:
 				$AnimatedSprite2D.flip_h = velocity.x < 0.0
 			$AnimatedSprite2D.play("default")

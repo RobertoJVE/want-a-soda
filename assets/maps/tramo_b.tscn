@@ -1,0 +1,49 @@
+[gd_scene format=3 uid="uid://knj7lxqr0ah"]
+
+[ext_resource type="Texture2D" uid="uid://7bnxgi7r8ywd" path="res://assets/maps/colonia_b.png" id="1_0bk8f"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_iadmu"]
+radius = 26.0
+height = 162.0
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_p0xko"]
+radius = 26.0
+height = 78.00006
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_anh8a"]
+radius = 26.0
+height = 78.00006
+
+[node name="Tramo B" type="Node2D" unique_id=883680022]
+
+[node name="ColoniaB" type="Sprite2D" parent="." unique_id=542954563]
+texture_filter = 1
+texture = ExtResource("1_0bk8f")
+centered = false
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=74974847]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D" unique_id=7511872]
+position = Vector2(133, 614)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_iadmu")
+
+[node name="CollisionShape2D2" type="CollisionShape2D" parent="StaticBody2D" unique_id=774193437]
+position = Vector2(357, 777)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_iadmu")
+
+[node name="CollisionShape2D3" type="CollisionShape2D" parent="StaticBody2D" unique_id=1229667060]
+position = Vector2(508, 766)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_p0xko")
+
+[node name="CollisionShape2D4" type="CollisionShape2D" parent="StaticBody2D" unique_id=2107923867]
+position = Vector2(566, 366)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_anh8a")
+
+[node name="CollisionShape2D5" type="CollisionShape2D" parent="StaticBody2D" unique_id=2118006688]
+position = Vector2(1012, 375)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_anh8a")

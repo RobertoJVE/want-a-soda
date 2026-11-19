@@ -11,6 +11,9 @@ const DEFINICIONES := [
 	["recoger_3_centavos", "Recoger 3 centavos", "centavos", 3, "recoger_1_centavo"],
 	["recoger_5_centavos", "Recoger 5 centavos", "centavos", 5, "recoger_3_centavos"],
 	["elegir_mejora", "Elegir una mejora", "mejoras", 1, "recoger_5_centavos"],
+	["recoger_1_cigarro", "Recoger 1 caja de cigarros", "cigarros", 1, "comenzar_turno"],
+	["recoger_3_cigarros", "Recoger 3 cajas de cigarros", "cigarros", 3, "recoger_1_cigarro"],
+	["recoger_5_cigarros", "Subir nivel (5 cajas de cigarros)", "cigarros", 5, "recoger_3_cigarros"],
 ]
 
 var raiz: MissionNode
@@ -47,7 +50,26 @@ func _visitar_ids(nodo: MissionNode, visitados: Dictionary) -> void:
 	visitados[nodo.id] = true
 	for hijo in nodo.hijos:
 		_visitar_ids(hijo, visitados)
+		
+func postorden() -> Array[Dictionary]:
+	var filas: Array[Dictionary] = []
+	_postorden(raiz, 0, filas)
+	return filas
 
+func _postorden(nodo: MissionNode, nivel: int, filas: Array[Dictionary]) -> int:
+	var completadas_subarbol := 0
+	for hijo in nodo.hijos:
+		completadas_subarbol += _postorden(hijo, nivel + 1, filas)
+	if nodo.completada:
+		completadas_subarbol += 1
+	filas.append({
+		"id": nodo.id,
+		"nombre": nodo.nombre,
+		"nivel": nivel,
+		"completada": nodo.completada,
+		"total_rama_completada": completadas_subarbol
+	})
+	return completadas_subarbol
 func preorden() -> Array[Dictionary]:
 	var filas: Array[Dictionary] = []
 	_preorden(raiz, 0, filas)
