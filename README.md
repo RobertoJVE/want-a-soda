@@ -1,6 +1,6 @@
 # Want a Soda? Amado y peligroso
 
-Vertical slice jugable en Godot 4.7 para demostrar estructuras de datos y recursión en el Checkpoint 2.
+Vertical slice jugable en **Godot 4.7.2 stable** que integra estructuras de datos lineales, recursión, grafos (BFS/DFS), diccionarios de estado en tiempo real y árboles jerárquicos dentro de la jugabilidad.
 
 ## Abrir y ejecutar
 
@@ -9,16 +9,17 @@ Versión verificada: **Godot 4.7.2 stable**, renderer GL Compatibility.
 1. En el Project Manager de Godot, pulsa **Import** y selecciona `project.godot`.
 2. En el editor, pulsa **F5**. La escena principal configurada es `mundo.tscn`.
 
-Controles:
+Controles y mecánicas:
 
-- Flechas: mover a Amado.
-- Derrota enemigos, recoge los centavos (1 XP cada uno) y, al subir de nivel, elige una de las tres mejoras del menú. Las ofertas cambian daño, recarga o velocidad reales.
-- En el menú de nivel, **Deshacer mejora anterior** restaura el último cambio de build (LIFO); no devuelve XP ni niveles.
-- `1`, `2` y `Z`: atajos de demostración para daño, recarga y Undo. Estos atajos todavía permiten probar mejoras sin gastar XP.
-- `T`: disparar el Taser inmediatamente; también se activa cada `2.5 s`.
-- `P`: pausar/reanudar. La cola, Taser, enemigos y disparos quedan pausados.
-- Con el menú de nivel abierto, `P` no lo cierra: hay que completar las elecciones pendientes. `R` puede reiniciar la partida.
-- `R`: reiniciar la escena. Cola e historial nacen limpios y reproducibles.
+- **Flechas / WASD:** mover a Amado Neftalí (disparo automático de escopeta al enemigo más cercano).
+- **Ruta táctica y paquetes de cigarros (Checkpoint 3):** una línea guía amarilla calculada con **BFS** traza la ruta más corta hacia el siguiente paquete de cigarros rodeando los vehículos/obstrucciones de la calle y a los *Gordo Bolitos*. Si los enemigos encierran el objetivo, **DFS** activa la alerta `CAMINO BLOQUEADO, ELIMINA BOLITOS`. Recoger **5 paquetes** otorga una subida de nivel automática.
+- **XP y mejoras:** derrota enemigos, recoge los centavos (1 XP cada uno) y, al subir de nivel, elige una de las tres mejoras del menú (`MenuNivel`). Las ofertas cambian daño, recarga o velocidad reales.
+- **Deshacer (LIFO):** en el menú de nivel, **Deshacer mejora anterior** restaura el último cambio de build y sincroniza `EstadoMundo`; no devuelve XP ni niveles.
+- **`F3`:** abrir/cerrar el panel de inspección del **Árbol de Misiones** (recorridos Preorden/Postorden, altura y conteo de hojas).
+- **`1`, `2` y `Z`:** atajos de demostración para daño, recarga y Undo.
+- **`T`:** disparar el Taser inmediatamente; también se activa cada `2.5 s`.
+- **`P`:** pausar/reanudar. La cola, Taser, enemigos y disparos quedan pausados. Con el menú de nivel abierto, `P` no lo cierra: hay que completar las elecciones pendientes.
+- **`R`:** reiniciar la escena. Cola, historial y estado del mundo nacen limpios y reproducibles.
 
 El panel superior muestra el orden programado/ejecutado de la cola, objetivos del Taser, build actual (incluida velocidad), tamaño del historial y estado de pausa. El XP sobrante se conserva, una ganancia puede subir varios niveles y el máximo es 20.
 
@@ -32,45 +33,39 @@ godot --headless --path . --script tests/algorithms/test_runner.gd
 godot --headless --path . --script tests/checkpoint2/test_runner_checkpoint2.gd
 godot --headless --path . --script tests/checkpoint2/test_xp_menu.gd
 godot --headless --path . --script tests/checkpoint2/test_wave_schedule.gd
+godot --headless --path . --script tests/checkpoint3/test_runner_checkpoint3.gd
 godot --headless --path . --quit-after 360
 ```
 
-La primera orden registra los `class_name` en la caché de importación local. Los runners cubren, respectivamente, **25**, **28**, **29** y **14** assertions (96 en total): estructuras aisladas; integración de oleadas/Undo/Taser (incluidos 0, 1, 3 y 8 objetivos, profundidad y objetivo final); XP/menú; y tiempo, empates, pausa, límite de spawns y capacidad de la cola. La última orden es una prueba de apertura de la escena. Resultados, trazas seleccionadas y capturas de las versiones verificadas: [evidencia de ejecución](docs/evidence/checkpoint2_validation_2026-10-11.md).
+La primera orden registra los `class_name` en la caché de importación local. Los runners de Checkpoint 2 cubren **25**, **28**, **29** y **14** assertions (96 en total), y `test_runner_checkpoint3.gd` verifica de forma automatizada el **Grafo (BFS/DFS)**, el **Diccionario (`EstadoMundo`)**, el **Árbol de Misiones (Preorden/Postorden)** y la **integración con la Pila LIFO**. Resultados previos de Checkpoint 2: [evidencia de ejecución](docs/evidence/checkpoint2_validation_2026-10-11.md).
 
-## Correspondencia académica
+## Correspondencia académica — Checkpoint 3
 
-- **Cola FIFO:** `WaveManager` programa W01–W05 por tiempo y secuencia. W02 y W03 empatan en tiempo y mantienen su orden; W03 muestra un aviso además de generar un enemigo. El reloj se detiene con la pausa. Un salto de tiempo genera como máximo cinco enemigos por frame y nunca supera 50 enemigos activos: lo pendiente queda al frente de la cola. El HUD muestra el siguiente evento y el último efecto. `enqueue` y `dequeue` cuestan O(1) amortizado; crecer el buffer cuesta O(n).
-- **Pila LIFO:** antes de cada mejora real se guarda una copia profunda del daño, la recarga y la velocidad. `peek` consulta y `pop` restaura el último build. Push/pop son O(1) amortizado, más O(b) por copiar el build.
-- **Recursión:** `_encadenar_recursivo` aplica daño al objetivo actual y se llama con el vecino no visitado y `restantes - 1`. Los casos base son: límite alcanzado, objetivo nulo/liberado o ya visitado. Dos análisis adaptados son calcular la profundidad real alcanzada y señalar el objetivo más profundo (ID consultable y anillo visual); también se registra el motivo del corte. Para E enemigos y K impactos (inicia en 3; límite duro `K <= 8`), la búsqueda actual cuesta O(K·E) tiempo y O(K) espacio de pila/visitados.
-- **Pausa/reinicio:** pausar congela el árbol sin vaciar estructuras; reanudar continúa el mismo orden. Reiniciar recrea la escena y, por decisión explícita, vacía cola e historial.
+- **Grafos genéricos (`res://scripts/grafo.gd`) — BFS y DFS:** grafo no dirigido implementado con lista de adyacencia (`adyacencia: Dictionary`), desacoplado de un mapa único para construir una cuadrícula táctica dinámica alrededor de Amado Neftalí:
+  - **BFS (`bfs_ruta_mas_corta`):** calcula en $O(V + E)$ la ruta óptima en pasos hacia el paquete de cigarros evitando las colisiones físicas de los tramos del mapa (`tramo_a.tscn`–`tramo_d.tscn`), las obstrucciones generadas en la calle y el radio de evasión de los enemigos.
+  - **DFS (`dfs_explorar`):** recorre en $O(V + E)$ los nodos transitables desde la posición del jugador para detectar si los enemigos aislaron el objetivo y activar la alerta táctil en pantalla.
+- **Diccionarios en el juego (`res://scripts/estado_mundo.gd`):** almacena en tiempo real el estado cambiante del mundo usando claves únicas (`"col_row"` para celdas tácticas, `"Paquete_Cigarros"` para objetivos y `"build"` para estadísticas activas de Amado). Implementa consultas seguras con `.get()`, inserción, actualización directa y eliminación (`erase`) en $O(1)$ promedio, además de funciones propias para filtrar zonas bloqueadas/objetivo y resumir el estado del mapa.
+- **Árboles y recorridos (`res://scripts/algorithms/mission_tree.gd`):** árbol general (`MissionNode` con referencias padre/hijos) que estructura las misiones principales y submisiones (combate, supervivencia y recolección de cigarros). Implementa recorridos **Preorden** (visualización jerárquica en el HUD con `F3`), **Postorden** (evaluación acumulada desde las hojas hacia la raíz), cálculo recursivo de **altura** y **conteo de hojas**.
+- **Integración entre estructuras:** el **Grafo (BFS/DFS)** guía la navegación hacia los cigarros $\rightarrow$ el **Diccionario (`EstadoMundo`)** registra en $O(1)$ el despeje de la zona $\rightarrow$ el **Controlador de Misiones** actualiza el **Árbol de Misiones** y, cada 5 paquetes, dispara la subida de nivel abriendo **`MenuNivel`** $\rightarrow$ al aplicar o deshacer mejoras, la **Pila LIFO (`ActionHistoryStack`)** sincroniza tanto las estadísticas físicas del jugador como `EstadoMundo.jugador["build"]`.
+- **Escenario modular y colisiones físicas:** `MapaHorizontal` genera tramos infinitos (`tramo_a.tscn`–`tramo_d.tscn`) con hitboxes invisibles sobre los vehículos del entorno y obstrucciones dinámicas con sprite y colisión física que alimentan en tiempo real al grafo táctico.
 
-### Fragmentos y decisiones técnicas
+## Correspondencia académica — Checkpoint 2 (base integrada)
 
-- El cambio de build guarda primero el estado anterior: `historial_build.push(obtener_build())`; Undo usa `historial_build.pop()` y restaura daño, recarga y velocidad. `peek()` consulta la última entrada sin sacarla. La pila limita el historial a 64 snapshots; al superar ese límite elimina el más antiguo en O(H), con H ≤ 64.
-- El plan de oleadas se valida en orden `(time_s, sequence)`. `_cola.peek()` mantiene el evento al frente hasta que llega su tiempo y hay jugador/capacidad; `_cola.dequeue()` se llama solo cuando termina. `procesar_eventos_pendientes()` procesa hasta cinco spawns por frame y `contar_eventos_de_tipo()` consulta sin consumir la cola.
-- El Taser encuentra el primer enemigo válido y llama `_encadenar_recursivo(..., restantes - 1, profundidad + 1)` para cada salto. Termina con cero restantes, objetivo inválido/visitado o sin vecino elegible. El diccionario de visitados se crea en cada descarga, evitando repetición dentro de la cadena sin impedir descargas posteriores.
-- Un Undo **no** devuelve eventos a la cola: revierte solo el build. Pausar conserva tanto cola como historial; reiniciar la escena comienza ambos de nuevo. Estas decisiones evitan fingir un sistema de movimientos por salas que este juego no tiene.
-
-### Alcance de la adaptación aprobada
-
-El curso autorizó usar **Undo de build**, **oleadas FIFO** y **Taser recursivo** en lugar de la pila de movimientos, los turnos por salas y la mazmorra recursiva del enunciado Python. No se entrega Python ni se afirma que esta versión tenga salas, árbol de mazmorra, turnos rotatorios o inventario equipable. La cola aporta dos operaciones adaptadas (`procesar_eventos_pendientes` y `contar_eventos_de_tipo`); el Taser adapta el cálculo de profundidad real y la marca del objetivo más profundo. La pila implementa `push`, `pop` y `peek`, pero no dos funciones adicionales de la Guía 5. Si la aprobación del profesor no cubre también esos detalles auxiliares, siguen siendo diferencias frente a la rúbrica original.
+- **Cola FIFO:** `WaveManager` programa W01–W05 por tiempo y secuencia. W02 y W03 empatan en tiempo y mantienen su orden; W03 muestra un aviso además de generar un enemigo. El reloj se detiene con la pausa. Un salto de tiempo genera como máximo cinco enemigos por frame y nunca supera 50 enemigos activos: lo pendiente queda al frente de la cola. `enqueue` y `dequeue` cuestan $O(1)$ amortizado; crecer el buffer cuesta $O(n)$.
+- **Pila LIFO:** antes de cada mejora real se guarda una copia profunda del daño, la recarga y la velocidad (`historial_build.push(obtener_build())`, límite de 64 snapshots). `peek()` consulta y `pop()` restaura el último build en $O(1)$ amortizado más $O(b)$ por copia.
+- **Recursión:** `_encadenar_recursivo` aplica daño al objetivo actual y se llama con el vecino no visitado y `restantes - 1` (límite duro `K <= 8`, costo $O(K \cdot E)$ tiempo y $O(K)$ espacio), calculando profundidad real y marcando el objetivo más profundo.
+- **Pausa/reinicio:** pausar congela el árbol sin vaciar estructuras; reanudar continúa el mismo orden. Reiniciar recrea la escena y vacía cola, historial y estado del mundo.
 
 ## Alcance y responsabilidades asumidas
 
-René Serrano mantiene enemigos, oleadas e integración de gameplay. Para desbloquear la entrega con el equipo ausente se hicieron cambios pequeños adicionales en áreas compartidas:
-
-- Gameplay/Guillermo: stats reales de bala/recarga/velocidad en `jugador(amado_neftali).gd`, menú visual basado en su rama `Guille`, panel en `hud.tscn`, escena principal e integración en `mundo.tscn`.
-- XP/arquitectura/Carlos: ganancia acumulada de XP, varias elecciones pendientes, nivel máximo y conexión del menú con la pila del build.
-- Algoritmos/Javier: clases Queue/Stack, Taser recursivo con límite duro de ocho y pruebas integradas; se añadió `snapshot()` a Queue para consultar eventos sin consumirlos.
-- QA/documentación/Roberto: planificación y evidencia inicial; René/Codex actualizaron este README, runners y la evidencia de validación para la entrega, sin modificar los paquetes ya entregados bajo `docs/checkpoints/`.
+- **Gameplay, integración Checkpoint 3 y colisiones / Guillermo:** stats reales de bala/recarga/velocidad en `jugador(amado_neftali).gd`, menú visual y escena principal (`mundo.tscn`), implementación de `Grafo` (BFS/DFS) y `EstadoMundo`, integración con `MissionTree` y `MenuNivel` (bonus cada 5 cigarros y sincronización de Undo), hitboxes en `tramo_a.tscn`–`tramo_d.tscn`, obstrucciones aleatorias en `MapaHorizontal` y pruebas de Checkpoint 3.
+- **XP/arquitectura / Carlos:** ganancia acumulada de XP, varias elecciones pendientes, nivel máximo y conexión del menú con la pila del build.
+- **Algoritmos / Javier:** clases Queue/Stack, Taser recursivo con límite duro de ocho y pruebas integradas; se añadió `snapshot()` a Queue para consultar eventos sin consumirlos.
+- **Enemigos, oleadas y documentación base / René Serrano y Roberto:** enemigos, oleadas FIFO, planificación, evidencia de Checkpoint 2 y base de documentación.
 
 ## Limitaciones conocidas
 
 - La derrota todavía solo se informa por consola; no hay pantalla de Game Over.
-- Los atajos `1`/`2`/`Z` siguen siendo una vía de demostración que no requiere XP. Falta decidir si se eliminan o se restringen a un modo de pruebas.
-- El botón Undo del menú está disponible al subir de nivel; fuera de ese momento se usa el atajo `Z`.
-- Se reutiliza un solo tipo de enemigo y el arte existente.
-- El HUD muestra el tamaño del historial y el último cambio, no una lista completa de acciones. No hay sistema de turnos con tres participantes, árbol de salas ni inventario equipable en esta escena.
+- Los atajos `1`/`2`/`Z` siguen siendo una vía de demostración que no requiere XP.
+- El HUD muestra el tamaño del historial y el último cambio, no una lista completa de acciones.
 - No se incluye ejecutable exportado ni plantillas de exportación.
-
-La primera evidencia de gameplay quedó en `main` tras los PR #15, #17, #18 y #19 (merge SHA `2fbe39a164138776bd70f49586d13971a1f6ebe1`). La mejora de profundidad recursiva es posterior a ese corte y se documenta por separado en la evidencia.
