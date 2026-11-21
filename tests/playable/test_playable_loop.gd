@@ -1,0 +1,140 @@
+extends SceneTree
+
+const WorldScene = preload("res://mundo.tscn")
+const EnemyScene = preload("res://enemigo(gordo_bolito).tscn")
+
+class FakeEnemy extends Node2D:
+	var hits := 0
+	func recibir_dano(_cantidad) -> void:
+		hits += 1
+
+var _passed := 0
+var _failed := 0
+
+func _init() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	print("=== PLAYABLE: DERROTA Y CONTROLES ===")
+	var mundo = WorldScene.instantiate()
+	root.add_child(mundo)
+	current_scene = mundo
+	var jugador = mundo.get_node("Jugador(Amado Neftali)")
+	var controlador = mundo.get_node("CheckpointController")
+	var hud = mundo.get_node("HUD")
+	var mapa = mundo.get_node("MapaHorizontal")
+	mapa._actualizar_tramos()
+	_assert("mapa mantiene tres tramos horizontales", mapa._tramos.size() == 3)
+	_assert("tramo tiene límites superior e inferior", mapa._tramos[0].has_node("BordeSuperior") and mapa._tramos[0].has_node("BordeInferior"))
+	jugador.global_position.x += mapa.ANCHO
+	mapa._actualizar_tramos()
+	_assert("tramos cambian al cruzar horizontalmente", mapa._tramos.has(2) and not mapa._tramos.has(-1))
+	jugador.global_position.x += mapa.ANCHO
+	mapa._actualizar_tramos()
+	var fondo_c = mapa._tramos[2].get_node("Fondo")
+	var fondo_d = mapa._tramos[3].get_node("Fondo")
+	_assert("tercer y cuarto panel aparecen en orden", fondo_c.texture.resource_path.ends_with("colonia_c.png") and fondo_d.texture.resource_path.ends_with("colonia_d.png"))
+	_assert("panel D usa la ilustración reemplazada", fondo_d.texture.get_size() == Vector2(1024, 572))
+	_assert("paneles de tamaño distinto cubren el mismo tramo", (fondo_c.texture.get_size() * fondo_c.scale).is_equal_approx(Vector2(mapa.ANCHO, mapa.ALTO)) and (fondo_d.texture.get_size() * fondo_d.scale).is_equal_approx(Vector2(mapa.ANCHO, mapa.ALTO)))
+	jugador.global_position.x -= mapa.ANCHO * 2.0
+	mapa._actualizar_tramos()
+	var muestra_enemigo = EnemyScene.instantiate()
+	_assert("jugador y enemigo tienen escala visual reducida", jugador.scale == Vector2(0.7, 0.7) and muestra_enemigo.scale == Vector2(0.6, 0.6))
+	muestra_enemigo.free()
+	jugador.actualizar_hud_vida()
+	_assert("HUD académico oculto", not hud.get_node("PanelCheckpoint").visible)
+	_assert("HUD jugable muestra vida", hud.get_node("TextoVida").text == "Vida: 100/100")
+	_assert("Taser conserva disparo automático", not mundo.get_node("TaserRecursivo/Timer").is_stopped())
+
+	var build_inicial: Dictionary = jugador.obtener_build()
+	var atajo := InputEventKey.new()
+	atajo.keycode = KEY_1
+	atajo.pressed = true
+	Input.parse_input_event(atajo)
+	await process_frame
+	_assert("atajo 1 no regala mejora", jugador.obtener_build() == build_inicial)
+	_assert("menú XP permanece disponible", not mundo.get_node("MenuNivel").visible)
+	var generador = mundo.get_node("GeneradorEnemigos")
+	_assert("modo de oleadas continuas activo", generador.modo_continuo)
+	for i in range(5):
+		generador.despachar_siguiente_evento()
+	_assert("primera oleada FIFO completa", generador.pendientes() == 0)
+	for enemigo in get_nodes_in_group("enemigo"):
+		enemigo.free()
+	generador._process(0.016)
+	_assert("segunda oleada programada", generador.numero_oleada == 2 and generador.pendientes() == 5)
+	_assert("HUD anuncia segunda oleada", hud.get_node("TextoOleada").text == "Oleada 2")
+	var spawns_en_calle := true
+	var spawns_sin_solaparse := true
+	for oleada in range(2, 10):
+		while generador.pendientes() > 0:
+			generador.despachar_siguiente_evento()
+		var enemigos_oleada := get_nodes_in_group("enemigo")
+		for i in range(enemigos_oleada.size()):
+			for j in range(i + 1, enemigos_oleada.size()):
+				if enemigos_oleada[i].global_position.distance_to(enemigos_oleada[j].global_position) < 30.0:
+					spawns_sin_solaparse = false
+		for enemigo in enemigos_oleada:
+			if absf(enemigo.global_position.x - jugador.global_position.x) > generador.radio_spawn + 0.1 or enemigo.global_position.y < 355.0 or enemigo.global_position.y > 735.0:
+				spawns_en_calle = false
+			enemigo.free()
+		generador._process(0.016)
+	_assert("oleadas 2 a 9 generan dentro de la calle", spawns_en_calle and generador.numero_oleada == 10)
+	_assert("oleadas múltiples no superponen enemigos", spawns_sin_solaparse)
+	var lejano := FakeEnemy.new()
+	lejano.global_position = jugador.global_position + Vector2(2000, 0)
+	var taser = mundo.get_node("TaserRecursivo")
+	var candidatos_lejanos: Array[Node] = [lejano]
+	_assert("Taser no alcanza primer objetivo lejano", taser.ejecutar_cadena(jugador.global_position, candidatos_lejanos).is_empty() and lejano.hits == 0 and taser.ultimo_motivo_corte == "fuera_de_alcance")
+	lejano.free()
+	var enemigo_lejano = EnemyScene.instantiate()
+	enemigo_lejano.global_position = jugador.global_position + Vector2(2000, 0)
+	mundo.add_child(enemigo_lejano)
+	var hijos_antes := mundo.get_child_count()
+	jugador._on_timer_escopeta_timeout()
+	_assert("escopeta no apunta fuera de rango", mundo.get_child_count() == hijos_antes)
+	enemigo_lejano.free()
+	var enemigo_cercano = EnemyScene.instantiate()
+	enemigo_cercano.global_position = jugador.global_position + Vector2(100, 0)
+	mundo.add_child(enemigo_cercano)
+	var distancia_inicial: float = enemigo_cercano.global_position.distance_to(jugador.global_position)
+	for i in range(45):
+		await physics_frame
+	_assert("enemigo se acerca sin ser repelido", enemigo_cercano.global_position.distance_to(jugador.global_position) < distancia_inicial)
+	_assert("contacto enemigo vuelve a causar daño", jugador.vida < jugador.vida_maxima)
+	enemigo_cercano.free()
+
+	jugador.recibir_dano(100)
+	_assert("vida llega a cero una sola vez", jugador.derrotado and jugador.vida == 0)
+	_assert("derrota pausa el mundo y muestra panel", paused and hud.get_node("PanelDerrota").visible)
+	_assert("escopeta se detiene", jugador.get_node("TimerEscopeta").is_stopped())
+	_assert("HUD de vida refleja derrota", hud.get_node("TextoVida").text == "Vida: 0/100")
+	jugador.recibir_dano(1)
+	jugador.ganar_xp(5)
+	_assert("daño y XP no avanzan tras derrota", jugador.vida == 0 and jugador.nivel_actual == 1)
+	var pausa_evento := InputEventKey.new()
+	pausa_evento.keycode = KEY_P
+	pausa_evento.pressed = true
+	controlador._unhandled_input(pausa_evento)
+	_assert("P no reanuda una partida derrotada", paused)
+
+	hud.get_node("PanelDerrota/Reiniciar").pressed.emit()
+	for i in range(4):
+		await process_frame
+		if current_scene != null and current_scene != mundo:
+			break
+	_assert("reinicio quita la pausa", not paused)
+	_assert("reinicio carga una escena nueva", current_scene != null and current_scene != mundo)
+	if current_scene != null:
+		var nuevo_jugador = current_scene.get_node("Jugador(Amado Neftali)")
+		_assert("reinicio restaura vida", nuevo_jugador.vida == nuevo_jugador.vida_maxima and not nuevo_jugador.derrotado)
+	print("Total: %d | PASAN: %d | FALLAN: %d" % [_passed + _failed, _passed, _failed])
+	quit(0 if _failed == 0 else 1)
+
+func _assert(nombre: String, condicion: bool) -> void:
+	if condicion:
+		_passed += 1
+		print("PASS: ", nombre)
+	else:
+		_failed += 1
+		push_error("FAIL: " + nombre)

@@ -7,6 +7,8 @@
 radius = 97.04638
 
 [node name="MonedaXP" type="Area2D" unique_id=736505724]
+collision_layer = 0
+collision_mask = 2
 script = ExtResource("1_ty1h0")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=723313236]

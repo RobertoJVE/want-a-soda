@@ -1,5 +1,7 @@
 extends Area2D
 
+signal moneda_recogida(id: int)
+
 var valor_xp = 1 # Moneda de un centavo = 1 XP
 var recogida := false
 
@@ -11,5 +13,6 @@ func _on_body_entered(body):
 		return
 	if body.has_method("ganar_xp"):
 		recogida = true
+		moneda_recogida.emit(get_instance_id())
 		body.ganar_xp(valor_xp)
 		queue_free()

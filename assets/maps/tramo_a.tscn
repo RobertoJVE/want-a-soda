@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://casfjfusrcxww"]
+
+[ext_resource type="Texture2D" uid="uid://satj0m83usnf" path="res://assets/maps/colonia_a.png" id="1_duimm"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_ov0la"]
+radius = 21.0
+height = 166.0
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_duimm"]
+radius = 21.0
+height = 42.0
+
+[node name="TramoA" type="Node2D" unique_id=195309151]
+
+[node name="ColoniaA" type="Sprite2D" parent="." unique_id=828537693]
+texture_filter = 1
+texture = ExtResource("1_duimm")
+centered = false
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=1524174665]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D" unique_id=2087770561]
+position = Vector2(133, 610)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_ov0la")
+
+[node name="CollisionShape2D2" type="CollisionShape2D" parent="StaticBody2D" unique_id=1744582093]
+position = Vector2(331, 619)
+shape = SubResource("CapsuleShape2D_duimm")

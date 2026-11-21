@@ -1,13 +1,21 @@
 extends CharacterBody2D
 
+signal murio
+signal mejora_confirmada(id: int)
+var _confirmaciones_mejora := 0
+
 const ActionHistoryStackScript = preload("res://scripts/algorithms/action_history_stack.gd")
 
 var speed = 300.0
 var vida = 100 
 var vida_maxima = 100 
+var derrotado := false
+@export var intervalo_dano_contacto: float = 0.4
+var _contacto_proximo_en: float = 0.0
 var bala_escena = preload("res://bala.tscn")
 var dano_escopeta: int = 15
 var recarga_escopeta: float = 2.0
+@export var alcance_escopeta: float = 500.0
 var historial_build = ActionHistoryStackScript.new()
 var ultimo_mensaje_build: String = "Sin mejoras aplicadas"
 var elecciones_pendientes: int = 0
@@ -28,31 +36,17 @@ func _ready():
 		menu.deshacer_solicitado.connect(deshacer_ultima_mejora)
 	actualizar_hud_xp()
 	actualizar_hud_build()
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_1:
-				aplicar_mejora("dano")
-			KEY_2:
-				aplicar_mejora("recarga")
-			KEY_Z:
-				deshacer_ultima_mejora()
+	actualizar_hud_vida()
 
 func _physics_process(delta):
+	_contacto_proximo_en = maxf(0.0, _contacto_proximo_en - delta)
+	if derrotado:
+		return
 	var direction = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	
 	velocity = direction * speed
 	move_and_slide()
 	
-	# Poder de empuje a los enemigos
-	for i in get_slide_collision_count():
-		var colision = get_slide_collision(i)
-		var cuerpo_chocado = colision.get_collider()
-		
-		if cuerpo_chocado and cuerpo_chocado.is_in_group("enemigo"):
-			cuerpo_chocado.global_position -= colision.get_normal() * (speed * 0.8) * delta
-
 	if direction.length() > 0:
 		$AnimatedSprite2D.play("caminar")
 		if direction.x != 0:
@@ -61,20 +55,34 @@ func _physics_process(delta):
 		$AnimatedSprite2D.stop()
 		$AnimatedSprite2D.frame = 0
 
+func recibir_dano_contacto(cantidad: int) -> bool:
+	if derrotado or cantidad <= 0 or _contacto_proximo_en > 0.0:
+		return false
+	_contacto_proximo_en = maxf(intervalo_dano_contacto, 0.01)
+	recibir_dano(cantidad)
+	return true
+
 func recibir_dano(cantidad):
-	vida -= cantidad
+	if derrotado or cantidad <= 0:
+		return
+	vida = maxi(0, vida - cantidad)
 	$BarraVida.value = vida
+	actualizar_hud_vida()
 	
 	$AnimatedSprite2D.modulate = Color(1, 0, 0)
 	var tween = create_tween()
 	tween.tween_property($AnimatedSprite2D, "modulate", Color(1, 1, 1), 0.2)
 	
 	if vida <= 0:
+		derrotado = true
+		velocity = Vector2.ZERO
+		$TimerEscopeta.stop()
 		print("¡Amado Neftalí fue derrotado!")
+		murio.emit()
 
 # --- SISTEMA DE EXPERIENCIA Y FÓRMULA OFICIAL ---
 func ganar_xp(cantidad):
-	if cantidad <= 0 or nivel_actual >= NIVEL_MAXIMO:
+	if derrotado or cantidad <= 0 or nivel_actual >= NIVEL_MAXIMO:
 		return
 	xp_actual += cantidad
 	while nivel_actual < NIVEL_MAXIMO and xp_actual >= xp_para_siguiente_nivel:
@@ -100,6 +108,9 @@ func _abrir_mejora_pendiente() -> void:
 	var menu = get_node_or_null("../MenuNivel")
 	if menu == null or menu.visible:
 		return
+	var panel_arboles = get_node_or_null("../HUD/PanelArboles")
+	if panel_arboles != null and panel_arboles.visible:
+		panel_arboles._cerrar()
 	menu.abrir(recarga_escopeta > 0.5)
 	_establecer_pausa_mejora(true)
 
@@ -107,6 +118,8 @@ func _on_mejora_seleccionada(tipo: String) -> void:
 	if elecciones_pendientes <= 0 or not aplicar_mejora(tipo):
 		return
 	elecciones_pendientes -= 1
+	_confirmaciones_mejora += 1
+	mejora_confirmada.emit(_confirmaciones_mejora)
 	var menu = get_node_or_null("../MenuNivel")
 	if menu == null:
 		return
@@ -150,6 +163,9 @@ func aplicar_mejora(tipo: String) -> bool:
 	else:
 		speed *= 1.2
 		ultimo_mensaje_build = "Mejora aplicada: velocidad +20%"
+	var mundo = get_parent()
+	if mundo != null and "estado" in mundo and mundo.estado != null:
+		mundo.estado.jugador["build"] = obtener_build()
 	actualizar_hud_build()
 	return true
 
@@ -164,6 +180,9 @@ func deshacer_ultima_mejora() -> bool:
 	speed = float(previo["speed"])
 	$TimerEscopeta.wait_time = recarga_escopeta
 	ultimo_mensaje_build = "Undo LIFO: build anterior restaurado"
+	var mundo = get_parent()
+	if mundo != null and "estado" in mundo and mundo.estado != null:
+		mundo.estado.jugador["build"] = obtener_build()
 	actualizar_hud_build()
 	return true
 
@@ -192,19 +211,32 @@ func actualizar_hud_xp():
 	if texto_nivel:
 		texto_nivel.text = "Nivel: " + str(nivel_actual)
 
+func actualizar_hud_vida() -> void:
+	if not is_inside_tree() or get_tree().current_scene == null:
+		return
+	var texto_vida = get_tree().current_scene.get_node_or_null("HUD/TextoVida")
+	if texto_vida:
+		texto_vida.text = "Vida: %d/%d" % [vida, vida_maxima]
+
 func _on_timer_escopeta_timeout():
+	if derrotado:
+		return
 	var enemigos = get_tree().get_nodes_in_group("enemigo")
 	if enemigos.size() == 0:
 		return 
 	
-	var enemigo_cercano = enemigos[0]
-	var distancia_minima = global_position.distance_to(enemigo_cercano.global_position)
+	var enemigo_cercano = null
+	var distancia_minima = alcance_escopeta
 	
 	for enemigo in enemigos:
+		if not is_instance_valid(enemigo) or enemigo.is_queued_for_deletion():
+			continue
 		var distancia = global_position.distance_to(enemigo.global_position)
 		if distancia < distancia_minima:
 			enemigo_cercano = enemigo
 			distancia_minima = distancia
+	if enemigo_cercano == null:
+		return
 			
 	var nueva_bala = bala_escena.instantiate()
 	nueva_bala.dano = dano_escopeta

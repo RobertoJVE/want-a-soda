@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://cn3leyhok70d0"]
 
+[ext_resource type="Script" path="res://scripts/ui/tree_demo_panel.gd" id="tree_panel_script"]
+
 [sub_resource type="LabelSettings" id="LabelSettings_aou4a"]
 
 [node name="HUD" type="CanvasLayer" unique_id=1706278198]
@@ -13,7 +15,30 @@ offset_right = 286.0
 offset_bottom = 43.0
 label_settings = SubResource("LabelSettings_aou4a")
 
+[node name="TextoVida" type="Label" parent="."]
+offset_left = 900.0
+offset_top = 10.0
+offset_right = 1138.0
+offset_bottom = 40.0
+text = "Vida: 100/100"
+horizontal_alignment = 2
+
+[node name="TextoControles" type="Label" parent="."]
+offset_left = 12.0
+offset_top = 56.0
+offset_right = 500.0
+offset_bottom = 82.0
+text = "P pausa"
+
+[node name="TextoOleada" type="Label" parent="."]
+offset_left = 12.0
+offset_top = 84.0
+offset_right = 300.0
+offset_bottom = 110.0
+text = "Oleada 1"
+
 [node name="PanelCheckpoint" type="ColorRect" parent="."]
+visible = false
 offset_left = 12.0
 offset_top = 55.0
 offset_right = 720.0
@@ -55,3 +80,92 @@ offset_top = 191.0
 offset_right = 696.0
 offset_bottom = 214.0
 text = "Estado: EN JUEGO | P pausa | R reinicia estructuras"
+
+[node name="PanelDerrota" type="ColorRect" parent="."]
+visible = false
+process_mode = 3
+offset_right = 1152.0
+offset_bottom = 648.0
+color = Color(0.02, 0.02, 0.04, 0.84)
+
+[node name="Titulo" type="Label" parent="PanelDerrota"]
+offset_left = 326.0
+offset_top = 188.0
+offset_right = 826.0
+offset_bottom = 257.0
+theme_override_font_sizes/font_size = 48
+text = "Amado fue derrotado"
+horizontal_alignment = 1
+
+[node name="Subtitulo" type="Label" parent="PanelDerrota"]
+offset_left = 326.0
+offset_top = 269.0
+offset_right = 826.0
+offset_bottom = 306.0
+text = "La colonia todavía necesita a su vigilante."
+horizontal_alignment = 1
+
+[node name="Reiniciar" type="Button" parent="PanelDerrota"]
+offset_left = 451.0
+offset_top = 333.0
+offset_right = 701.0
+offset_bottom = 386.0
+text = "Reintentar"
+
+[node name="PanelArboles" type="ColorRect" parent="."]
+visible = false
+offset_left = 728.0
+offset_top = 52.0
+offset_right = 1144.0
+offset_bottom = 625.0
+color = Color(0.03, 0.05, 0.09, 0.94)
+script = ExtResource("tree_panel_script")
+
+[node name="Scroll" type="ScrollContainer" parent="PanelArboles"]
+offset_left = 10.0
+offset_top = 6.0
+offset_right = 406.0
+offset_bottom = 519.0
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="PanelArboles/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Titulo" type="Label" parent="PanelArboles/Scroll/VBox"]
+text = "ÁRBOLES · F3 · MODO DEMO · rueda ↓"
+
+[node name="Arbol" type="Label" parent="PanelArboles/Scroll/VBox"]
+text = "Cargando objetivos..."
+
+[node name="Estado" type="Label" parent="PanelArboles/Scroll/VBox"]
+text = "Sin eventos"
+autowrap_mode = 2
+
+[node name="Bloqueada" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Intentar misión bloqueada: derrotar 5"
+
+[node name="Baja" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Demo: derrotar bolito real"
+
+[node name="Recoger" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Demo: recoger moneda real"
+
+[node name="Lejos" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Decisión: lejos → acercarse"
+
+[node name="Retirar" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Decisión: 15 HP → retroceder"
+
+[node name="Atacar" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Decisión: listo → atacar"
+
+[node name="Esperar" type="Button" parent="PanelArboles/Scroll/VBox"]
+text = "Decisión: cooldown → esperar"
+
+[node name="Cerrar" type="Button" parent="PanelArboles"]
+offset_left = 10.0
+offset_top = 530.0
+offset_right = 406.0
+offset_bottom = 564.0
+text = "Cerrar demo (F3)"

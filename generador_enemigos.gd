@@ -2,6 +2,7 @@ class_name WaveManager
 extends Node
 
 signal estado_cola_cambio(programados: Array, ejecutados: Array, pendientes: int)
+signal enemigo_creado(enemigo: Node)
 
 const SpawnQueueScript = preload("res://scripts/algorithms/spawn_queue.gd")
 const ENEMIGO_ESCENA = preload("res://enemigo(gordo_bolito).tscn")
@@ -9,6 +10,9 @@ const MAX_SPAWNS_PER_FRAME := 5
 const MAX_ACTIVE_ENEMIES := 50
 
 @export var radio_spawn: float = 260.0
+@export var modo_continuo := false
+
+var numero_oleada := 1
 
 var _cola = SpawnQueueScript.new()
 var _programados: Array[String] = []
@@ -22,8 +26,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	avanzar_tiempo(delta)
+	if modo_continuo and _cola.is_empty() and get_tree().get_nodes_in_group("enemigo").is_empty():
+		_preparar_siguiente_oleada()
 
 func preparar_oleada_demo() -> void:
+	numero_oleada = 1
 	var eventos: Array[Dictionary] = [
 		{"id": "W01", "sequence": 1, "time_s": 1.0, "type": "spawn", "count": 1, "angle": 0.00},
 		{"id": "W02", "sequence": 2, "time_s": 2.0, "type": "spawn", "count": 1, "angle": 0.55},
@@ -31,6 +38,24 @@ func preparar_oleada_demo() -> void:
 		{"id": "W04", "sequence": 4, "time_s": 3.0, "type": "spawn", "count": 1, "angle": 2.75},
 		{"id": "W05", "sequence": 5, "time_s": 4.0, "type": "spawn", "count": 1, "angle": 3.40},
 	]
+	programar_eventos(eventos)
+
+func _preparar_siguiente_oleada() -> void:
+	numero_oleada += 1
+	var eventos: Array[Dictionary] = []
+	var cantidad_por_evento := mini(1 + floori(float(numero_oleada - 1) / 2.0), 5)
+	for i in range(5):
+		var evento := {
+			"id": "W%02d-%02d" % [numero_oleada, i + 1],
+			"sequence": i + 1,
+			"time_s": 1.0 + floorf(float(i) / 2.0),
+			"type": "warning_spawn" if i == 2 else "spawn",
+			"count": cantidad_por_evento,
+			"angle": float(i) * TAU / 5.0 + float(numero_oleada) * 0.2,
+		}
+		if i == 2:
+			evento["message"] = "¡Nueva oleada!"
+		eventos.append(evento)
 	programar_eventos(eventos)
 
 ## Rechaza eventos fuera de orden para preservar FIFO por (time_s, sequence).
@@ -98,9 +123,14 @@ func _procesar_un_spawn(ignorar_tiempo: bool) -> bool:
 	if jugador == null or get_tree().get_nodes_in_group("enemigo").size() >= MAX_ACTIVE_ENEMIES:
 		return false # Se reintentará sin perder el evento.
 	var nuevo_enemigo = ENEMIGO_ESCENA.instantiate()
-	var direccion := Vector2.from_angle(float(evento["angle"]))
-	nuevo_enemigo.global_position = jugador.global_position + direccion * radio_spawn
+	var indice_en_evento := int(evento["count"]) - int(evento["remaining"])
+	var desplazamiento := float(indice_en_evento) - (float(evento["count"]) - 1.0) / 2.0
+	var direccion := Vector2.from_angle(float(evento["angle"]) + desplazamiento * 0.25)
+	var posicion: Vector2 = jugador.global_position + Vector2(direccion.x * radio_spawn, direccion.y * 170.0)
+	posicion.y = clampf(posicion.y, 355.0, 735.0)
+	nuevo_enemigo.global_position = posicion
 	get_parent().add_child(nuevo_enemigo)
+	enemigo_creado.emit(nuevo_enemigo)
 	evento["remaining"] = int(evento["remaining"]) - 1
 	if int(evento["remaining"]) == 0:
 		_cola.dequeue()
@@ -138,6 +168,9 @@ func _emitir_estado() -> void:
 	if not is_inside_tree() or get_tree().current_scene == null:
 		return
 	var texto = get_tree().current_scene.get_node_or_null("HUD/PanelCheckpoint/TextoCola")
+	var texto_oleada = get_tree().current_scene.get_node_or_null("HUD/TextoOleada")
+	if texto_oleada:
+		texto_oleada.text = "Oleada %d" % numero_oleada
 	if texto:
 		var ejecutados_texto := "—" if _ejecutados.is_empty() else " → ".join(_ejecutados)
 		var frente := obtener_frente()
