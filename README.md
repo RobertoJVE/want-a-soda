@@ -2,6 +2,14 @@
 
 Vertical slice jugable en **Godot 4.7.2 stable** que integra estructuras de datos lineales, recursión, grafos (BFS/DFS), diccionarios de estado en tiempo real y árboles jerárquicos dentro de la jugabilidad.
 
+## Integrantes del grupo:
+
+-Rene Serrano.\
+-Carlos Valencia.\
+-Roberto Villacorta.\
+-Guillermo Córdova.\
+-Javier Guzmán.
+
 ## Abrir y ejecutar
 
 Versión verificada: **Godot 4.7.2 stable**, renderer GL Compatibility.
