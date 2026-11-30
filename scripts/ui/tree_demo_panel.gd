@@ -131,6 +131,24 @@ func _on_decision(enemigo: Node, resultado: Dictionary) -> void:
 		_ultimo_camino = texto
 		_actualizar(misiones.obtener_vista())
 
+# Resume el progreso usando el recorrido postorden del árbol de misiones.
+# En postorden cada subárbol aparece completo y seguido justo antes de su raíz, así que
+# al llegar a una misión de nivel 1 (una rama que sale de comenzar_turno) su tamaño es
+# la cantidad de filas desde donde terminó la rama anterior, y total_rama_completada
+# ya trae cuántas misiones de esa rama están completadas. La raíz (nivel 0) va al final.
+func _progreso_por_rama(postorden: Array) -> Array[String]:
+	var lineas: Array[String] = ["Progreso por rama (postorden):"]
+	var inicio_rama := 0
+	for i in range(postorden.size()):
+		var fila: Dictionary = postorden[i]
+		if fila["nivel"] == 1:
+			var tamano_rama := i - inicio_rama + 1
+			lineas.append("  %s: %d/%d" % [fila["nombre"], fila["total_rama_completada"], tamano_rama])
+			inicio_rama = i + 1
+		elif fila["nivel"] == 0:
+			lineas.append("Turno completo: %d/%d" % [fila["total_rama_completada"], postorden.size()])
+	return lineas
+
 func _actualizar(vista: Dictionary) -> void:
 	if not has_node("Scroll/VBox/Arbol"):
 		return
@@ -138,7 +156,9 @@ func _actualizar(vista: Dictionary) -> void:
 	for fila in vista["filas"]:
 		var estado := "✓" if fila["completada"] else ("○" if vista["disponibles"].has(fila["id"]) else "×")
 		lineas.append(estado + " " + fila["texto"])
-	$Scroll/VBox/Arbol.text = "8 objetivos | altura %d | hojas %d\n" % [vista["altura"], vista["hojas"]] + "\n".join(lineas)
+	var postorden: Array = vista.get("postorden", [])
+	$Scroll/VBox/Arbol.text = "%d objetivos | altura %d | hojas %d\n" % [vista["filas"].size(), vista["altura"], vista["hojas"]] \
+		+ "\n".join(lineas) + "\n\n" + "\n".join(_progreso_por_rama(postorden))
 	var registros: Array[String] = []
 	for accion in ["acercarse", "retroceder", "atacar", "esperar"]:
 		if _historial_decisiones.has(accion):
