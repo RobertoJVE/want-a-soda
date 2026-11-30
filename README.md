@@ -49,13 +49,60 @@ La primera orden registra los `class_name` en la caché de importación local. L
 
 ## Correspondencia académica — Checkpoint 3
 
-- **Grafos genéricos (`res://scripts/grafo.gd`) — BFS y DFS:** grafo no dirigido implementado con lista de adyacencia (`adyacencia: Dictionary`), desacoplado de un mapa único para construir una cuadrícula táctica dinámica alrededor de Amado Neftalí:
+- **Grafos genéricos (`res://grafo.gd`) — BFS y DFS:** grafo no dirigido implementado con lista de adyacencia (`adyacencia: Dictionary`), desacoplado de un mapa único para construir una cuadrícula táctica dinámica alrededor de Amado Neftalí:
   - **BFS (`bfs_ruta_mas_corta`):** calcula en $O(V + E)$ la ruta óptima en pasos hacia el paquete de cigarros evitando las colisiones físicas de los tramos del mapa (`tramo_a.tscn`–`tramo_d.tscn`), las obstrucciones generadas en la calle y el radio de evasión de los enemigos.
   - **DFS (`dfs_explorar`):** recorre en $O(V + E)$ los nodos transitables desde la posición del jugador para detectar si los enemigos aislaron el objetivo y activar la alerta táctil en pantalla.
-- **Diccionarios en el juego (`res://scripts/estado_mundo.gd`):** almacena en tiempo real el estado cambiante del mundo usando claves únicas (`"col_row"` para celdas tácticas, `"Paquete_Cigarros"` para objetivos y `"build"` para estadísticas activas de Amado). Implementa consultas seguras con `.get()`, inserción, actualización directa y eliminación (`erase`) en $O(1)$ promedio, además de funciones propias para filtrar zonas bloqueadas/objetivo y resumir el estado del mapa.
+- **Diccionarios en el juego (`res://estado_mundo.gd`):** almacena en tiempo real el estado cambiante del mundo usando claves únicas (`"col_row"` para celdas tácticas, `"Paquete_Cigarros"` para objetivos y `"build"` para estadísticas activas de Amado). Implementa consultas seguras con `.get()`, inserción y actualización directa en $O(1)$ promedio, además de funciones propias para filtrar zonas bloqueadas/objetivo y resumir el estado del mapa.
 - **Árboles y recorridos (`res://scripts/algorithms/mission_tree.gd`):** árbol general (`MissionNode` con referencias padre/hijos) que estructura las misiones principales y submisiones (combate, supervivencia y recolección de cigarros). Implementa recorridos **Preorden** (visualización jerárquica en el HUD con `F3`), **Postorden** (evaluación acumulada desde las hojas hacia la raíz), cálculo recursivo de **altura** y **conteo de hojas**.
 - **Integración entre estructuras:** el **Grafo (BFS/DFS)** guía la navegación hacia los cigarros $\rightarrow$ el **Diccionario (`EstadoMundo`)** registra en $O(1)$ el despeje de la zona $\rightarrow$ el **Controlador de Misiones** actualiza el **Árbol de Misiones** y, cada 5 paquetes, dispara la subida de nivel abriendo **`MenuNivel`** $\rightarrow$ al aplicar o deshacer mejoras, la **Pila LIFO (`ActionHistoryStack`)** sincroniza tanto las estadísticas físicas del jugador como `EstadoMundo.jugador["build"]`.
 - **Escenario modular y colisiones físicas:** `MapaHorizontal` genera tramos infinitos (`tramo_a.tscn`–`tramo_d.tscn`) con hitboxes invisibles sobre los vehículos del entorno y obstrucciones dinámicas con sprite y colisión física que alimentan en tiempo real al grafo táctico.
+
+### Mapa de zonas de la colonia (grafo)
+
+Grafo no dirigido de `docs/data_examples/graph.fixture.json` (6 zonas, 6 aristas). `tests/checkpoint3/test_runner_checkpoint3.gd` lo carga en `Grafo` y verifica que BFS elige `entrada → tienda → plaza → salva_cola` y que, con `tienda` bloqueada, se desvía por `parqueo → callejon`.
+
+```mermaid
+graph LR
+    entrada --- parqueo
+    entrada --- tienda
+    parqueo --- callejon
+    tienda --- plaza
+    callejon --- plaza
+    plaza --- salva_cola
+```
+
+En el juego se usa la misma clase `Grafo`, pero con otro mapa: `mundo.gd` (`_actualizar_ruta_tactica`) reconstruye cada 0.08 s una cuadrícula de celdas de 55 px (ids `"col_row"`) conectadas con sus vecinas horizontales y verticales. Las celdas fuera de la calle, sobre un vehículo o a menos de 82 px de un enemigo van a la lista de bloqueadas; DFS revisa si el paquete sigue alcanzable y BFS devuelve la ruta que se dibuja como la línea amarilla (`Line2D`).
+
+### Árbol de misiones
+
+Árbol general construido desde `DEFINICIONES` en `scripts/algorithms/mission_tree.gd`: 11 misiones, raíz `comenzar_turno`, altura 4 y 3 hojas. Cada misión se puede completar solo cuando su padre ya está completado.
+
+```mermaid
+graph TD
+    comenzar_turno["Comenzar turno"]
+    comenzar_turno --> derrotar_1_bolito["Derrotar 1 bolito"]
+    derrotar_1_bolito --> derrotar_3_bolitos["Derrotar 3 bolitos"]
+    derrotar_3_bolitos --> derrotar_5_bolitos["Derrotar 5 bolitos"]
+    comenzar_turno --> recoger_1_centavo["Recoger 1 centavo"]
+    recoger_1_centavo --> recoger_3_centavos["Recoger 3 centavos"]
+    recoger_3_centavos --> recoger_5_centavos["Recoger 5 centavos"]
+    recoger_5_centavos --> elegir_mejora["Elegir una mejora"]
+    comenzar_turno --> recoger_1_cigarro["Recoger 1 caja de cigarros"]
+    recoger_1_cigarro --> recoger_3_cigarros["Recoger 3 cajas de cigarros"]
+    recoger_3_cigarros --> recoger_5_cigarros["Subir nivel (5 cajas de cigarros)"]
+```
+
+### Complejidad de las operaciones
+
+| Operación | Código | Complejidad | Justificación |
+|---|---|---|---|
+| BFS | `Grafo.bfs_ruta_mas_corta` | $O(V + E)$ | Cada zona entra una sola vez a la cola gracias al diccionario `visitados`, y la lista de vecinos de cada zona se recorre una vez. |
+| DFS | `Grafo.dfs_explorar` | $O(V + E)$ | Cada zona se marca en `visitados` una vez y solo se apilan vecinos no visitados, así que el total de inserciones en la pila está acotado por las aristas. |
+| Preorden / postorden | `MissionTree.preorden`, `postorden` | $O(n)$ | La recursión visita cada `MissionNode` una vez y agrega una fila por nodo; `altura` y `contar_hojas` siguen el mismo patrón. |
+| Consulta, inserción y actualización | `EstadoMundo.consultar_zona`, `zonas[id] = ...`, `despejar_zona` | $O(1)$ promedio | `zonas` es un `Dictionary` (tabla hash): `.get()`, `has()` y la asignación por clave no recorren las demás zonas. |
+| Filtros y resumen | `obtener_zonas_bloqueadas`, `filtrar_zonas_por_soda`, `resumen_estado` | $O(n)$ | Cada una recorre `zonas.keys()` una sola vez. |
+
+Las cotas de BFS/DFS suponen que revisar si una zona está bloqueada cuesta $O(1)$. En el código actual `zonas_bloqueadas` es un `Array` y `vecino in zonas_bloqueadas` lo recorre, y `cola.pop_front()` también es lineal; con la cuadrícula de `mundo.gd` ($E \approx 2V$) el costo real puede crecer más que $O(V + E)$. Guardar los bloqueos en un `Dictionary` y leer la cola con un índice en lugar de `pop_front()` dejaría la cota exacta.
 
 ## Correspondencia académica — Checkpoint 2 (base integrada)
 
