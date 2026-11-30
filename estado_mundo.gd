@@ -86,6 +86,7 @@ func filtrar_zonas_por_soda() -> Array:
 			con_soda.append(zona)
 	return con_soda
 
+# Resumen para el HUD: recorre objetivos y celdas una vez, O(z + c).
 func resumen_estado() -> Dictionary:
 	var total_bolitos = 0
 	var despejadas = 0
@@ -93,9 +94,20 @@ func resumen_estado() -> Dictionary:
 		total_bolitos += zonas[zona].get("bolitos", 0)
 		if zonas[zona].get("despejada", false):
 			despejadas += 1
+	var celdas_bloqueadas = 0
+	var bolitos_en_celdas = 0
+	for id in celdas.keys():
+		if celdas[id].get("bloqueada", false):
+			celdas_bloqueadas += 1
+		bolitos_en_celdas += celdas[id].get("bolitos", 0)
 	return {
 		"zonas_totales": zonas.size(),
 		"despejadas": despejadas,
 		"bolitos_restantes": total_bolitos,
-		"sodas_recolectadas": jugador["sodas"]
+		"sodas_recolectadas": jugador["sodas"],
+		"celdas_totales": celdas.size(),
+		"celdas_bloqueadas": celdas_bloqueadas,
+		"bolitos_cerca_de_la_ruta": bolitos_en_celdas,
+		"misiones_premiadas": misiones.size(),
+		"vida_por_misiones": int(jugador.get("vida_por_misiones", 0))
 	}
