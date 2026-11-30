@@ -2,17 +2,14 @@
 class_name EstadoMundo
 extends RefCounted
 
-# Diccionario principal: clave = zona, valor = propiedades del estado
-var zonas: Dictionary = {
-	"Iglesia": {"despejada": true, "bolitos": 0, "bloqueada": false, "soda": false},
-	"Ferreteria El Amigo": {"despejada": true, "bolitos": 0, "bloqueada": false, "soda": true},
-	"Calle Principal": {"despejada": false, "bolitos": 3, "bloqueada": false, "soda": false},
-	"Variedades Anita": {"despejada": false, "bolitos": 2, "bloqueada": true, "soda": true},
-	"Taller Mecanico": {"despejada": false, "bolitos": 2, "bloqueada": false, "soda": false},
-	"Pupuseria Mary": {"despejada": false, "bolitos": 4, "bloqueada": false, "soda": true},
-	"LIPS": {"despejada": false, "bolitos": 5, "bloqueada": true, "soda": true},
-	"Escuela": {"despejada": false, "bolitos": 6, "bloqueada": false, "soda": true}
-}
+# Diccionario de objetivos del mundo: clave = id único del objetivo (texto),
+# valor = su estado. Vive toda la partida; solo cambia cuando se juega.
+var zonas: Dictionary = {}
+
+# Diccionario de la cuadrícula táctica: clave = "col_row" (texto único por celda),
+# valor = estado de la celda. Se reconstruye en cada recálculo de ruta, por eso
+# vive separado de `zonas`: limpiarlo no debe borrar los objetivos.
+var celdas: Dictionary = {}
 
 var jugador: Dictionary = {
 	"zona_actual": "Iglesia",

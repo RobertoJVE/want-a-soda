@@ -156,7 +156,7 @@ func _actualizar_ruta_tactica(pos_amado: Vector2) -> void:
 	var enemigos: Array = _obtener_enemigos_activos()
 
 	grafo_tactico = Grafo.new()
-	estado.zonas.clear()
+	estado.celdas.clear()
 
 	var col_inicio := int(round(pos_amado.x / PASO_CELDA))
 	var row_inicio := int(round(pos_amado.y / PASO_CELDA))
@@ -205,7 +205,7 @@ func _actualizar_ruta_tactica(pos_amado: Vector2) -> void:
 							es_peligrosa = true
 							bolitos_cerca += 1
 
-			estado.zonas[id] = {
+			estado.celdas[id] = {
 				"despejada": not es_peligrosa,
 				"bolitos": bolitos_cerca,
 				"bloqueada": es_peligrosa,
