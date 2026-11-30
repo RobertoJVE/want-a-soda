@@ -14,7 +14,9 @@ var linea_guia: Line2D
 var paquete_cigarros: Control
 var pos_cigarros: Vector2
 var label_alerta: Label
+var label_estado: Label
 var cigarros_recogidos := 0
+var id_paquete_actual := ""
 var _tiempo_recalculo := 0.0
 
 @onready var jugador = get_node_or_null("Jugador(Amado Neftali)")
@@ -96,6 +98,34 @@ func _crear_hud_alerta() -> void:
 	label_alerta.visible = false
 	capa_hud.add_child(label_alerta)
 
+	# Resumen en vivo del diccionario EstadoMundo (se crea por código para no tocar hud.tscn).
+	label_estado = Label.new()
+	label_estado.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	label_estado.offset_left = 12.0
+	label_estado.offset_top = -58.0
+	label_estado.offset_bottom = -8.0
+	label_estado.add_theme_font_size_override("font_size", 15)
+	label_estado.add_theme_color_override("font_color", Color(0.95, 0.95, 0.85, 1.0))
+	label_estado.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
+	label_estado.add_theme_constant_override("outline_size", 5)
+	capa_hud.add_child(label_estado)
+
+# Muestra en pantalla lo que resumen y filtran las funciones propias de EstadoMundo.
+func _actualizar_hud_estado() -> void:
+	if label_estado == null:
+		return
+	var resumen: Dictionary = estado.resumen_estado()
+	var objetivos: Array = estado.filtrar_zonas_por_soda()
+	label_estado.text = "ESTADO DEL MUNDO — Cajas recogidas: %d | Objetivo activo: %s\nCeldas bloqueadas: %d/%d (bolitos cerca: %d) | Misiones premiadas: %d (+%d vida)" % [
+		resumen["sodas_recolectadas"],
+		", ".join(objetivos) if not objetivos.is_empty() else "ninguno",
+		resumen["celdas_bloqueadas"],
+		resumen["celdas_totales"],
+		resumen["bolitos_cerca_de_la_ruta"],
+		resumen["misiones_premiadas"],
+		resumen["vida_por_misiones"],
+	]
+
 func _crear_paquete_cigarros(posicion: Vector2) -> void:
 	pos_cigarros = posicion
 	if paquete_cigarros != null and is_instance_valid(paquete_cigarros):
@@ -125,7 +155,9 @@ func _crear_paquete_cigarros(posicion: Vector2) -> void:
 
 	add_child(paquete_cigarros)
 
-	estado.zonas["Paquete_Cigarros"] = {
+	# Inserción: cada paquete tiene una clave única en el diccionario de objetivos.
+	id_paquete_actual = "Paquete_Cigarros_%d" % (cigarros_recogidos + 1)
+	estado.zonas[id_paquete_actual] = {
 		"despejada": false,
 		"bolitos": 0,
 		"bloqueada": false,
@@ -156,7 +188,7 @@ func _actualizar_ruta_tactica(pos_amado: Vector2) -> void:
 	var enemigos: Array = _obtener_enemigos_activos()
 
 	grafo_tactico = Grafo.new()
-	estado.zonas.clear()
+	estado.celdas.clear()
 
 	var col_inicio := int(round(pos_amado.x / PASO_CELDA))
 	var row_inicio := int(round(pos_amado.y / PASO_CELDA))
@@ -172,7 +204,6 @@ func _actualizar_ruta_tactica(pos_amado: Vector2) -> void:
 	var row_max := maxi(int(ceil(CALLE_Y_MAX / PASO_CELDA)), maxi(row_inicio, row_destino))
 
 	var posiciones_celdas: Dictionary = {}
-	var bloqueadas: Array = []
 
 	for c in range(col_min, col_max + 1):
 		for r in range(row_min, row_max + 1):
@@ -205,14 +236,16 @@ func _actualizar_ruta_tactica(pos_amado: Vector2) -> void:
 							es_peligrosa = true
 							bolitos_cerca += 1
 
-			estado.zonas[id] = {
+			estado.celdas[id] = {
 				"despejada": not es_peligrosa,
 				"bolitos": bolitos_cerca,
 				"bloqueada": es_peligrosa,
 				"soda": id == id_destino
 			}
-			if es_peligrosa:
-				bloqueadas.append(id)
+
+	# El diccionario de estado es la fuente de verdad: el grafo lee de él qué celdas evitar.
+	var bloqueadas: Array = estado.obtener_celdas_bloqueadas()
+	_actualizar_hud_estado()
 
 	# 1. DFS: Detecta si el destino quedó aislado
 	var alcanzables: Array = grafo_tactico.dfs_explorar(id_inicio, bloqueadas)
@@ -246,7 +279,8 @@ func _obtener_enemigos_activos() -> Array:
 
 func _recoger_paquete_cigarros() -> void:
 	cigarros_recogidos += 1
-	estado.despejar_zona("Paquete_Cigarros")
+	estado.despejar_zona(id_paquete_actual) # Actualización: suma el paquete al jugador.
+	estado.eliminar_zona(id_paquete_actual) # Eliminación: el objetivo recogido sale del estado.
 	print("🚬 ¡Paquete de cigarros #%d recogido! Estado actualizado en O(1)." % cigarros_recogidos)
 
 	if mission_controller != null and mission_controller.has_method("registrar_hecho"):
@@ -263,3 +297,4 @@ func _recoger_paquete_cigarros() -> void:
 	var siguiente_y = randf_range(CALLE_Y_MIN + 40.0, CALLE_Y_MAX - 40.0)
 	var nueva_pos = _buscar_posicion_libre(siguiente_x, siguiente_y)
 	_crear_paquete_cigarros(nueva_pos)
+	_actualizar_hud_estado()

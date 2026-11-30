@@ -49,19 +49,41 @@ func registrar_hecho(tipo: String, id: int, token: int) -> Dictionary:
 	_hechos[tipo][id] = true
 	progreso[tipo] += 1
 	var nuevas := arbol.actualizar_desde_progreso(progreso)
+	_aplicar_recompensas(nuevas)
 	ultimo_resultado = "%s #%d → %s" % [tipo, id, ", ".join(nuevas) if not nuevas.is_empty() else "sin objetivo nuevo"]
 	_publicar()
 	return {"ok": true, "code": "OK", "completed_ids": nuevas}
 
 func intentar_completar(id: String) -> Dictionary:
 	var resultado := arbol.completar_mision(id, progreso)
+	if resultado["ok"]:
+		_aplicar_recompensas([id])
 	ultimo_resultado = "%s: %s" % [id, resultado["code"]]
 	_publicar()
 	return resultado
 
+# Efecto en la partida: cada misión completada entrega una gaseosa que cura a Amado.
+# EstadoMundo.misiones guarda qué misión ya pagó, así no se premia dos veces.
+func _aplicar_recompensas(ids: Array) -> int:
+	var mundo = get_parent()
+	var estado = mundo.estado if "estado" in mundo else null
+	var jugador = mundo.get_node_or_null("Jugador(Amado Neftali)")
+	var total := 0
+	for id in ids:
+		var nodo: MissionNode = arbol.indice.get(id)
+		if nodo == null or nodo.recompensa <= 0:
+			continue
+		if estado != null and not estado.registrar_mision(id, nodo.recompensa):
+			continue
+		total += nodo.recompensa
+	if total > 0 and jugador != null and jugador.has_method("curar"):
+		var curado: int = jugador.curar(total)
+		print("🥤 Misión completada: gaseosa de +%d de vida (curó %d)." % [total, curado])
+	return total
+
 func obtener_vista() -> Dictionary:
 	return {"filas": arbol.preorden(), "postorden": arbol.postorden(), "altura": arbol.altura(), "hojas": arbol.contar_hojas(),
-		"disponibles": arbol.misiones_disponibles(), "progreso": progreso.duplicate(true), "mensaje": ultimo_resultado}
+		"disponibles": arbol.misiones_disponibles(), "recompensa_total": arbol.recompensa_rama(arbol.raiz.id), "progreso": progreso.duplicate(true), "mensaje": ultimo_resultado}
 
 func _publicar() -> void:
 	vista_cambio.emit(obtener_vista())

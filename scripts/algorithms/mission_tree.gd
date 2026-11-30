@@ -2,18 +2,20 @@ class_name MissionTree
 extends RefCounted
 
 const MissionNodeScript = preload("res://scripts/algorithms/mission_node.gd")
+# Columnas: id, nombre, tipo de progreso, umbral, id del padre, recompensa (vida que cura la gaseosa).
+# La recompensa es opcional: una fila de 5 columnas vale 0.
 const DEFINICIONES := [
-	["comenzar_turno", "Comenzar turno", "", 0, ""],
-	["derrotar_1_bolito", "Derrotar 1 bolito", "bajas", 1, "comenzar_turno"],
-	["derrotar_3_bolitos", "Derrotar 3 bolitos", "bajas", 3, "derrotar_1_bolito"],
-	["derrotar_5_bolitos", "Derrotar 5 bolitos", "bajas", 5, "derrotar_3_bolitos"],
-	["recoger_1_centavo", "Recoger 1 centavo", "centavos", 1, "comenzar_turno"],
-	["recoger_3_centavos", "Recoger 3 centavos", "centavos", 3, "recoger_1_centavo"],
-	["recoger_5_centavos", "Recoger 5 centavos", "centavos", 5, "recoger_3_centavos"],
-	["elegir_mejora", "Elegir una mejora", "mejoras", 1, "recoger_5_centavos"],
-	["recoger_1_cigarro", "Recoger 1 caja de cigarros", "cigarros", 1, "comenzar_turno"],
-	["recoger_3_cigarros", "Recoger 3 cajas de cigarros", "cigarros", 3, "recoger_1_cigarro"],
-	["recoger_5_cigarros", "Subir nivel (5 cajas de cigarros)", "cigarros", 5, "recoger_3_cigarros"],
+	["comenzar_turno", "Comenzar turno", "", 0, "", 0],
+	["derrotar_1_bolito", "Derrotar 1 bolito", "bajas", 1, "comenzar_turno", 5],
+	["derrotar_3_bolitos", "Derrotar 3 bolitos", "bajas", 3, "derrotar_1_bolito", 10],
+	["derrotar_5_bolitos", "Derrotar 5 bolitos", "bajas", 5, "derrotar_3_bolitos", 15],
+	["recoger_1_centavo", "Recoger 1 centavo", "centavos", 1, "comenzar_turno", 5],
+	["recoger_3_centavos", "Recoger 3 centavos", "centavos", 3, "recoger_1_centavo", 10],
+	["recoger_5_centavos", "Recoger 5 centavos", "centavos", 5, "recoger_3_centavos", 15],
+	["elegir_mejora", "Elegir una mejora", "mejoras", 1, "recoger_5_centavos", 10],
+	["recoger_1_cigarro", "Recoger 1 caja de cigarros", "cigarros", 1, "comenzar_turno", 5],
+	["recoger_3_cigarros", "Recoger 3 cajas de cigarros", "cigarros", 3, "recoger_1_cigarro", 10],
+	["recoger_5_cigarros", "Subir nivel (5 cajas de cigarros)", "cigarros", 5, "recoger_3_cigarros", 15],
 ]
 
 var raiz: MissionNode
@@ -23,9 +25,12 @@ static func crear_desde_definiciones(definiciones: Array) -> MissionTree:
 	var arbol := MissionTree.new()
 	var padres := {}
 	for fila in definiciones:
-		if not (fila is Array) or fila.size() != 5 or str(fila[0]).is_empty() or arbol.indice.has(str(fila[0])):
+		if not (fila is Array) or fila.size() < 5 or fila.size() > 6 or str(fila[0]).is_empty() or arbol.indice.has(str(fila[0])):
 			return null
-		var nodo = MissionNodeScript.new(str(fila[0]), str(fila[1]), str(fila[2]), int(fila[3]))
+		var recompensa: int = int(fila[5]) if fila.size() == 6 else 0
+		if recompensa < 0:
+			return null
+		var nodo = MissionNodeScript.new(str(fila[0]), str(fila[1]), str(fila[2]), int(fila[3]), recompensa)
 		arbol.indice[nodo.id] = nodo
 		padres[nodo.id] = str(fila[4])
 	for id in padres:
@@ -56,20 +61,35 @@ func postorden() -> Array[Dictionary]:
 	_postorden(raiz, 0, filas)
 	return filas
 
-func _postorden(nodo: MissionNode, nivel: int, filas: Array[Dictionary]) -> int:
+# Postorden: primero los hijos y luego el nodo, así cada nodo ya conoce el total de su rama.
+# Acumula misiones completadas y vida entregada por la rama en O(n).
+func _postorden(nodo: MissionNode, nivel: int, filas: Array[Dictionary]) -> Dictionary:
 	var completadas_subarbol := 0
+	var recompensa_subarbol := 0
 	for hijo in nodo.hijos:
-		completadas_subarbol += _postorden(hijo, nivel + 1, filas)
+		var rama: Dictionary = _postorden(hijo, nivel + 1, filas)
+		completadas_subarbol += rama["completadas"]
+		recompensa_subarbol += rama["recompensa"]
 	if nodo.completada:
 		completadas_subarbol += 1
+		recompensa_subarbol += nodo.recompensa
 	filas.append({
 		"id": nodo.id,
 		"nombre": nodo.nombre,
 		"nivel": nivel,
 		"completada": nodo.completada,
-		"total_rama_completada": completadas_subarbol
+		"total_rama_completada": completadas_subarbol,
+		"recompensa_rama": recompensa_subarbol
 	})
-	return completadas_subarbol
+	return {"completadas": completadas_subarbol, "recompensa": recompensa_subarbol}
+
+# Vida ya entregada por las misiones completadas de la rama que empieza en `id`.
+# Devuelve -1 si la misión no existe (consulta a un nodo inexistente sin error).
+func recompensa_rama(id: String) -> int:
+	if not indice.has(id):
+		return -1
+	var filas: Array[Dictionary] = []
+	return int(_postorden(indice[id], 0, filas)["recompensa"])
 func preorden() -> Array[Dictionary]:
 	var filas: Array[Dictionary] = []
 	_preorden(raiz, 0, filas)
