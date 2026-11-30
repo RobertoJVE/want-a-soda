@@ -15,6 +15,7 @@ var paquete_cigarros: Control
 var pos_cigarros: Vector2
 var label_alerta: Label
 var cigarros_recogidos := 0
+var id_paquete_actual := ""
 var _tiempo_recalculo := 0.0
 
 @onready var jugador = get_node_or_null("Jugador(Amado Neftali)")
@@ -125,7 +126,9 @@ func _crear_paquete_cigarros(posicion: Vector2) -> void:
 
 	add_child(paquete_cigarros)
 
-	estado.zonas["Paquete_Cigarros"] = {
+	# Inserción: cada paquete tiene una clave única en el diccionario de objetivos.
+	id_paquete_actual = "Paquete_Cigarros_%d" % (cigarros_recogidos + 1)
+	estado.zonas[id_paquete_actual] = {
 		"despejada": false,
 		"bolitos": 0,
 		"bloqueada": false,
@@ -246,7 +249,8 @@ func _obtener_enemigos_activos() -> Array:
 
 func _recoger_paquete_cigarros() -> void:
 	cigarros_recogidos += 1
-	estado.despejar_zona("Paquete_Cigarros")
+	estado.despejar_zona(id_paquete_actual) # Actualización: suma el paquete al jugador.
+	estado.eliminar_zona(id_paquete_actual) # Eliminación: el objetivo recogido sale del estado.
 	print("🚬 ¡Paquete de cigarros #%d recogido! Estado actualizado en O(1)." % cigarros_recogidos)
 
 	if mission_controller != null and mission_controller.has_method("registrar_hecho"):

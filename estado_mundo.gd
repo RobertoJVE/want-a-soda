@@ -26,14 +26,29 @@ func actualizar_zona(nombre_zona: String, datos_nuevos: Dictionary) -> void:
 		for clave in datos_nuevos.keys():
 			zonas[nombre_zona][clave] = datos_nuevos[clave]
 
-func despejar_zona(nombre_zona: String) -> void:
-	if zonas.has(nombre_zona):
-		zonas[nombre_zona]["despejada"] = true
-		zonas[nombre_zona]["bolitos"] = 0
-		zonas[nombre_zona]["bloqueada"] = false
-		if zonas[nombre_zona].get("soda", false):
-			zonas[nombre_zona]["soda"] = false
-			jugador["sodas"] += 1
+func despejar_zona(nombre_zona: String) -> bool:
+	if not zonas.has(nombre_zona):
+		push_warning("EstadoMundo: la zona '%s' no existe; no se despejó nada." % nombre_zona)
+		return false
+	if zonas[nombre_zona].get("despejada", false):
+		push_warning("EstadoMundo: la zona '%s' ya estaba despejada." % nombre_zona)
+		return false
+	zonas[nombre_zona]["despejada"] = true
+	zonas[nombre_zona]["bolitos"] = 0
+	zonas[nombre_zona]["bloqueada"] = false
+	if zonas[nombre_zona].get("soda", false):
+		zonas[nombre_zona]["soda"] = false
+		jugador["sodas"] += 1
+	return true
+
+# Eliminación en O(1) promedio: un objetivo ya resuelto sale del estado del mundo.
+# Se valida con has() antes de erase() para avisar si la clave no existe.
+func eliminar_zona(nombre_zona: String) -> bool:
+	if not zonas.has(nombre_zona):
+		push_warning("EstadoMundo: no se puede eliminar '%s' porque no existe." % nombre_zona)
+		return false
+	zonas.erase(nombre_zona)
+	return true
 
 func obtener_zonas_bloqueadas() -> Array:
 	var bloqueadas = []
