@@ -198,7 +198,12 @@ func _probar_codigos_arbol_misiones() -> void:
 func _probar_evento_duplicado_controlador() -> void:
 	# mission_controller extiende Node y arma su árbol en _ready(), que solo corre dentro
 	# de la escena. Aquí se prepara a mano: árbol propio y un run_token fijo.
+	# Desde las recompensas, registrar_hecho() llama a _aplicar_recompensas(), que usa
+	# get_parent(); por eso el controlador cuelga de un Node vacío que hace de "mundo"
+	# (sin estado ni jugador, así que no se entrega ninguna gaseosa en la prueba).
+	var mundo_falso := Node.new()
 	var controlador = MissionControllerScript.new()
+	mundo_falso.add_child(controlador)
 	controlador.arbol = MissionTreeScript.crear_desde_definiciones(MissionTreeScript.DEFINICIONES)
 	controlador.run_token = 777
 
@@ -210,4 +215,4 @@ func _probar_evento_duplicado_controlador() -> void:
 	_assert_true(controlador.progreso["bajas"] == 1, "Un evento duplicado no debe sumar progreso.")
 
 	_liberar_arbol(controlador.arbol)
-	controlador.free()
+	mundo_falso.free() # libera también al controlador, que es su hijo
