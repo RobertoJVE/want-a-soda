@@ -80,6 +80,16 @@ func recibir_dano(cantidad):
 		print("¡Amado Neftalí fue derrotado!")
 		murio.emit()
 
+# Recompensa de misiones: la gaseosa cura sin pasar de la vida máxima.
+func curar(cantidad: int) -> int:
+	if derrotado or cantidad <= 0:
+		return 0
+	var antes: int = vida
+	vida = mini(vida_maxima, vida + cantidad)
+	$BarraVida.value = vida
+	actualizar_hud_vida()
+	return vida - antes
+
 # --- SISTEMA DE EXPERIENCIA Y FÓRMULA OFICIAL ---
 func ganar_xp(cantidad):
 	if derrotado or cantidad <= 0 or nivel_actual >= NIVEL_MAXIMO:

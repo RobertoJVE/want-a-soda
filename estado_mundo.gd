@@ -11,6 +11,10 @@ var zonas: Dictionary = {}
 # vive separado de `zonas`: limpiarlo no debe borrar los objetivos.
 var celdas: Dictionary = {}
 
+# Misiones ya premiadas: clave = id de la misión (texto único), valor = vida entregada.
+# Evita entregar dos veces la recompensa de una misión.
+var misiones: Dictionary = {}
+
 var jugador: Dictionary = {
 	"zona_actual": "Iglesia",
 	"hp": 100,
@@ -64,6 +68,15 @@ func obtener_celdas_bloqueadas() -> Array:
 		if celdas[id].get("bloqueada", false):
 			bloqueadas.append(id)
 	return bloqueadas
+
+# Inserción con control de repetidos: registra la recompensa de una misión del árbol.
+func registrar_mision(id_mision: String, recompensa: int) -> bool:
+	if misiones.has(id_mision):
+		push_warning("EstadoMundo: la misión '%s' ya entregó su recompensa." % id_mision)
+		return false
+	misiones[id_mision] = recompensa
+	jugador["vida_por_misiones"] = int(jugador.get("vida_por_misiones", 0)) + recompensa
+	return true
 
 # --- 2 Funciones propias de filtro y resumen (O(n)) ---
 func filtrar_zonas_por_soda() -> Array:
