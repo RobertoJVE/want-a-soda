@@ -175,7 +175,6 @@ func _actualizar_ruta_tactica(pos_amado: Vector2) -> void:
 	var row_max := maxi(int(ceil(CALLE_Y_MAX / PASO_CELDA)), maxi(row_inicio, row_destino))
 
 	var posiciones_celdas: Dictionary = {}
-	var bloqueadas: Array = []
 
 	for c in range(col_min, col_max + 1):
 		for r in range(row_min, row_max + 1):
@@ -214,8 +213,9 @@ func _actualizar_ruta_tactica(pos_amado: Vector2) -> void:
 				"bloqueada": es_peligrosa,
 				"soda": id == id_destino
 			}
-			if es_peligrosa:
-				bloqueadas.append(id)
+
+	# El diccionario de estado es la fuente de verdad: el grafo lee de él qué celdas evitar.
+	var bloqueadas: Array = estado.obtener_celdas_bloqueadas()
 
 	# 1. DFS: Detecta si el destino quedó aislado
 	var alcanzables: Array = grafo_tactico.dfs_explorar(id_inicio, bloqueadas)

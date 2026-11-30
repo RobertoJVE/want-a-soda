@@ -57,6 +57,14 @@ func obtener_zonas_bloqueadas() -> Array:
 			bloqueadas.append(zona)
 	return bloqueadas
 
+# Celdas tácticas bloqueadas: alimentan al BFS/DFS del grafo. O(n) sobre las celdas.
+func obtener_celdas_bloqueadas() -> Array:
+	var bloqueadas = []
+	for id in celdas.keys():
+		if celdas[id].get("bloqueada", false):
+			bloqueadas.append(id)
+	return bloqueadas
+
 # --- 2 Funciones propias de filtro y resumen (O(n)) ---
 func filtrar_zonas_por_soda() -> Array:
 	var con_soda = []
