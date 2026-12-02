@@ -42,7 +42,15 @@ func _run() -> void:
 	comprobar("la escopeta golpea al jefe", jefe.vida < vida)
 	vida = jefe.vida
 	jugador._atacar_taser(1)
-	comprobar("Taser recursivo alcanza al jefe y actualiza su barra", jefe.vida < vida and jefe._barra_hud.value == jefe.vida and mundo.get_node("TaserRecursivo").profundidad_real == 1)
+	var taser := mundo.get_node("TaserRecursivo") as TaserRecursivo
+	comprobar("Taser recursivo alcanza al jefe y actualiza su barra", jefe.vida < vida and jefe._barra_hud.value == jefe.vida and taser.profundidad_real == 1)
+	var rayos := taser.find_children("*", "AnimatedSprite2D", true, false)
+	comprobar("el rayo personalizado cubre el tramo hasta el jefe", rayos.size() == 1
+		and rayos[0].sprite_frames.get_frame_count(&"default") == 4
+		and rayos[0].global_position.is_equal_approx(jugador.global_position.lerp(jefe.global_position, 0.5))
+		and is_equal_approx(rayos[0].scale.x * 64.0, jugador.global_position.distance_to(jefe.global_position)))
+	await create_timer(0.4).timeout
+	comprobar("la descarga elimina sus sprites y su marca final", taser.get_child_count() == 1 and taser.has_node("Timer"))
 	jefe._lanzar_cerveza_cadejo()
 	var cerveza := mundo.get_children().filter(func(nodo): return nodo.has_method("_impactar"))
 	comprobar("ataque del jefe crea su proyectil", cerveza.size() == 1)

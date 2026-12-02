@@ -16,7 +16,6 @@ const RUTAS_BUSQUEDA_COMBATE: Array[String] = [
 # Configuración exacta por tira según el manifiesto 2x (V = 1)
 const SPEC_TIRAS := {
 	"anim_machete.png": {"cols": 4, "fps": 15.0, "loop": false, "esc": 1.35, "aditivo": false},
-	"anim_taser.png": {"cols": 4, "fps": 16.0, "loop": false, "esc": 1.1, "aditivo": true},
 	"anim_garrafon.png": {"cols": 4, "fps": 11.0, "loop": false, "esc": 1.0, "aditivo": false},
 	"anim_botella_cana.png": {"cols": 4, "fps": 11.0, "loop": true, "esc": 1.05, "aditivo": false},
 	"anim_explosion_cana.png": {"cols": 4, "fps": 13.0, "loop": false, "esc": 1.35, "aditivo": false},
@@ -350,18 +349,7 @@ func _atacar_taser(nv: int) -> void:
 	taser.alcance_salto = (175.0 + nv * 20.0) * mult_area
 	taser.alcance_inicial = taser.alcance_salto * 1.35
 	taser.dano = _calcular_dano_final(14 + (nv - 1) * 6)
-	var origen: Vector2 = global_position
-	for objetivo in taser.disparar(0.82):
-		if not is_instance_valid(objetivo):
-			continue
-		var destino: Vector2 = objetivo.global_position
-		var spr_chispa := _crear_sprite_tira("anim_taser.png", 1.0 * mult_area)
-		if spr_chispa != null:
-			get_parent().add_child(spr_chispa)
-			spr_chispa.global_position = destino
-			spr_chispa.rotation = origen.angle_to_point(destino)
-			_reproducir_tira_una_vez(spr_chispa)
-		origen = destino
+	taser.disparar(0.82)
 
 func _atacar_garrafon(nv: int) -> void:
 	var radio: float = (145.0 + float(nv) * 24.0) * mult_area
