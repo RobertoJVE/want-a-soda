@@ -122,6 +122,10 @@ func puede_abrirse() -> bool:
 		return false
 	if _ranking_abierto(escena):
 		return false
+	# Pantalla de victoria de los jefes (Guille): no abrir nada encima.
+	for victoria in get_tree().get_nodes_in_group("pantalla_victoria"):
+		if victoria is CanvasItem and victoria.visible:
+			return false
 	var inventario = get_node_or_null("/root/InventarioUI")
 	if inventario != null and "abierto" in inventario and inventario.abierto:
 		return false

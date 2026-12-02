@@ -85,6 +85,10 @@ func puede_abrirse() -> bool:
 	for fase in get_tree().get_nodes_in_group("fase_jefes"):
 		if "ganada" in fase and fase.ganada:
 			return false
+	# Pantalla de victoria de los jefes (Guille): no abrir nada encima.
+	for victoria in get_tree().get_nodes_in_group("pantalla_victoria"):
+		if victoria is CanvasItem and victoria.visible:
+			return false
 	var menu_pausa = get_node_or_null("/root/MenuPausa")
 	if menu_pausa != null and "abierto" in menu_pausa and menu_pausa.abierto:
 		return false

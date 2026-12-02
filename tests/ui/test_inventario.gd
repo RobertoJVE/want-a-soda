@@ -115,6 +115,25 @@ func _run() -> void:
 	await process_frame
 	_assert("no se abre en la derrota", not inv.abierto)
 
+	# Pantalla de victoria de los jefes: ni el inventario ni la pausa se abren encima.
+	mundo = await _cargar("res://mundo.tscn")
+	var generador = mundo.get_node("GeneradorEnemigos")
+	if generador.has_method("iniciar_fase_jefes"):
+		generador.iniciar_fase_jefes()
+		await _esperar(0.3)
+		var victoria = get_first_node_in_group("pantalla_victoria")
+		if victoria != null:
+			victoria.mostrar_victoria()
+			await _esperar(0.2)
+			_tecla(KEY_I)
+			await process_frame
+			_assert("no se abre sobre la victoria de los jefes", victoria.visible and not inv.abierto)
+			var pausa = root.get_node_or_null("MenuPausa")
+			if pausa != null:
+				_tecla(KEY_ESCAPE)
+				await process_frame
+				_assert("la pausa tampoco se abre sobre la victoria", not pausa.abierto)
+
 	# Happy Hour: el Taser inicial aparece.
 	await _cargar("res://happy_hour.tscn")
 	inv.abrir()
