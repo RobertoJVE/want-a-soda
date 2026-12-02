@@ -117,11 +117,19 @@ func _buscar_posicion_libre(x_objetivo: float, y_preferida: float) -> Vector2:
 					if _es_lugar_para_paquete(punto, margen, rango_x):
 						return punto
 					y += PASO_CELDA
-	# Caso extremo (toda la calle cargada tapada): justo después del último tramo cargado
-	# todavía no hay vehículos, así que es el único punto que no cae dentro de uno.
+	# Caso extremo (toda la calle cargada tapada): se coloca justo después del último tramo
+	# cargado. Un vehículo puede cruzar ese borde, así que desde ahí se avanza de celda en
+	# celda (con tope) hasta un punto fuera de todo vehículo (margen 0), aunque quede fuera
+	# del rango cargado.
 	push_warning("Sin lugar libre para el paquete en los tramos cargados; se coloca al final del tramo.")
 	var x_seguro := rango_x.y if is_finite(rango_x.y) else x_objetivo + float(MAX_COLUMNAS_BUSQUEDA) * PASO_CELDA
-	return Vector2(x_seguro, clampf(y_preferida, y_min, y_max))
+	var respaldo := Vector2(x_seguro, clampf(y_preferida, y_min, y_max))
+	for columna in range(MAX_COLUMNAS_BUSQUEDA):
+		if _es_punto_libre(respaldo, 0.0):
+			return respaldo
+		respaldo.x += PASO_CELDA
+	push_warning("El respaldo del paquete no encontró un punto libre tras %d columnas." % MAX_COLUMNAS_BUSQUEDA)
+	return respaldo
 
 func _crear_hud_alerta() -> void:
 	var capa_hud = CanvasLayer.new()

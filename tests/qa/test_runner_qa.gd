@@ -204,6 +204,14 @@ func _probar_paquete_nunca_dentro_de_vehiculo(mundo) -> void:
 	var todo_tapado: Vector2 = mundo._buscar_posicion_libre(1000.0, 500.0)
 	_assert("#3 todo tapado: termina y no queda dentro de un vehículo", mundo._es_punto_libre(todo_tapado, 0.0))
 
+	# Todo lo cargado tapado y además un vehículo que cruza el borde del último tramo
+	# (revisión de Javier): el respaldo tampoco puede quedar dentro de ese vehículo.
+	mundo.obstaculos_rect.assign([Rect2(0.0, 0.0, fin_cargado, 1000.0),
+		Rect2(fin_cargado - 100.0, 400.0, 250.0, 200.0)])
+	var borde_tapado: Vector2 = mundo._buscar_posicion_libre(1000.0, 500.0)
+	_assert("#3 vehículo en el borde del último tramo: el paquete no queda dentro (%s)" % borde_tapado,
+		mundo._es_punto_libre(borde_tapado, 0.0))
+
 	mapa.free()
 	tramo_0.free()
 	tramo_1.free()
@@ -288,6 +296,25 @@ func _probar_aviso_deshacer() -> void:
 	await process_frame
 	_assert("#2 tras elegir una mejora: el aviso dice que restauró el build",
 		aviso.is_visible_in_tree() and aviso.text == "Undo LIFO: build anterior restaurado")
+
+	# El aviso lee el mensaje en el momento de la señal: eso exige que el jugador (que hace
+	# el Undo) esté conectado antes que CheckpointController.
+	var orden: Array = []
+	for conexion in menu.deshacer_solicitado.get_connections():
+		orden.append(conexion["callable"].get_object())
+	var controlador = mundo.get_node("CheckpointController")
+	_assert("#2 el jugador recibe deshacer_solicitado antes que CheckpointController",
+		orden.has(jugador) and orden.has(controlador) and orden.find(jugador) < orden.find(controlador))
+
+	# Deshacer y elegir otra mejora en el mismo frame (revisión de Javier): el aviso muestra
+	# el mensaje del Undo, no el de la mejora elegida después.
+	boton_deshacer.pressed.emit()
+	var mensaje_undo: String = jugador.ultimo_mensaje_build
+	_assert("#2 se elige otra mejora en el mismo frame", menu.seleccionar_mejora(0))
+	var mensaje_mejora: String = jugador.ultimo_mensaje_build
+	await process_frame
+	_assert("#2 deshacer y elegir en el mismo frame: el aviso muestra el Undo ('%s', no '%s')" % [aviso.text, mensaje_mejora],
+		mensaje_undo.begins_with("Undo") and aviso.text == mensaje_undo and aviso.is_visible_in_tree())
 
 	# Al morir con el aviso en pantalla, se esconde (no queda encima del Game Over).
 	menu.hide()
