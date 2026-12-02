@@ -62,6 +62,48 @@ func _run() -> void:
 	_tecla(KEY_P)
 	await process_frame
 
+	# Esc + P en el otro orden: abrir con Esc, cerrar con Esc y P sigue funcionando.
+	_tecla(KEY_ESCAPE)
+	await process_frame
+	_tecla(KEY_ESCAPE)
+	await process_frame
+	_tecla(KEY_P)
+	await process_frame
+	_assert("tras cerrar el menú, P pausa normal", paused and not menu.abierto)
+	_tecla(KEY_P)
+	await process_frame
+	_assert("y P quita la pausa: el juego no queda trabado", not paused)
+
+	# No se abre encima del panel F3 ni del ranking (K): manejan su propia pausa.
+	var arboles = mundo.get_node_or_null("HUD/PanelArboles")
+	if arboles != null:
+		_tecla(KEY_F3)
+		await process_frame
+		var f3_abierto: bool = arboles.visible
+		_tecla(KEY_ESCAPE)
+		await process_frame
+		_assert("Esc no abre la pausa encima del panel F3", f3_abierto and not menu.abierto)
+		_tecla(KEY_F3)
+		await process_frame
+		_assert("al cerrar F3 el juego no queda pausado", not arboles.visible and not paused)
+	var ranking = mundo.get_node_or_null("Ranking")
+	if ranking != null and "panel_ranking" in ranking:
+		_tecla(KEY_K)
+		await process_frame
+		var k_abierto: bool = ranking.panel_ranking.visible
+		_tecla(KEY_ESCAPE)
+		await process_frame
+		_assert("Esc no abre la pausa encima del ranking (K)", k_abierto and not menu.abierto)
+		_tecla(KEY_K)
+		await process_frame
+		_assert("al cerrar el ranking el juego no queda pausado", not ranking.panel_ranking.visible and not paused)
+		_tecla(KEY_ESCAPE)
+		await process_frame
+		_assert("después de cerrar K, Esc abre la pausa", menu.abierto)
+		menu.continuar()
+		await process_frame
+		_assert("y Continuar reanuda", not paused)
+
 	# Controles.
 	menu.abrir()
 	menu.mostrar_controles()

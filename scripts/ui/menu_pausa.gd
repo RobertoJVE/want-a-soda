@@ -93,8 +93,10 @@ func _input(event: InputEvent) -> void:
 		abrir()
 		get_viewport().set_input_as_handled()
 
-## No se abre sobre el menú de nivel, la derrota, la pantalla final de Happy Hour
-## ni mientras se escribe en un campo de texto.
+## No se abre sobre el menú de nivel, la derrota, la pantalla final de Happy Hour,
+## el panel de árboles (F3), el ranking (K) ni mientras se escribe en un campo de texto.
+## F3 y K manejan su propia pausa: si el menú los cerrara a la fuerza, su pausa no se
+## restauraría y el juego quedaría trabado al continuar.
 func puede_abrirse() -> bool:
 	if not es_partida():
 		return false
@@ -113,18 +115,23 @@ func puede_abrirse() -> bool:
 		return false
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return false
+	var arboles = escena.get_node_or_null("HUD/PanelArboles")
+	if arboles != null and arboles.visible:
+		return false
+	if _ranking_abierto(escena):
+		return false
 	return true
+
+func _ranking_abierto(escena: Node) -> bool:
+	for nombre in ["Ranking", "VisualizadorRanking"]:
+		var ranking = escena.get_node_or_null(nombre)
+		if ranking != null and "panel_ranking" in ranking and ranking.panel_ranking != null and ranking.panel_ranking.visible:
+			return true
+	return false
 
 func abrir() -> void:
 	if abierto:
 		return
-	var escena := get_tree().current_scene
-	var arboles = escena.get_node_or_null("HUD/PanelArboles")
-	if arboles != null and arboles.visible and arboles.has_method("_cerrar"):
-		arboles._cerrar()
-	var ranking = escena.get_node_or_null("Ranking")
-	if ranking != null and "panel_ranking" in ranking and ranking.panel_ranking != null:
-		ranking.panel_ranking.visible = false
 	_pausa_previa = get_tree().paused
 	get_tree().paused = true
 	abierto = true
