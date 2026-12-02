@@ -8,6 +8,7 @@ extends Node
 signal happy_hour_terminado(puntaje: int, motivo: String)
 
 const RUTA_RECORD := "user://happy_hour.cfg"
+const ESCENA_MENU := "res://menu_principal.tscn"
 
 @export var duracion_s: float = 60.0
 @export var mult_velocidad_jugador: float = 1.5
@@ -20,6 +21,8 @@ const RUTA_RECORD := "user://happy_hour.cfg"
 ## Happy Hour arranca como si fuera este minuto: 3 -> tope de 50 enemigos.
 @export var minuto_dificultad_inicial: int = 3
 @export_range(0.0, 1.0, 0.05) var probabilidad_tenchis: float = 0.35
+## Amado empieza con el Taser recursivo: así la recursión siempre se ve en la partida.
+@export var taser_inicial := true
 ## En 1 minuto no hay tiempo para menús: al subir de nivel se elige una mejora al azar.
 @export var mejora_automatica := true
 
@@ -82,6 +85,7 @@ func _aplicar_reglas() -> void:
 		if timer_escopeta != null:
 			timer_escopeta.wait_time = _jugador.recarga_escopeta
 		_vida_anterior = _jugador.vida
+		_equipar_taser_inicial()
 		if _jugador.has_signal("murio"):
 			_jugador.murio.connect(_on_jugador_murio)
 		if _jugador.has_method("actualizar_hud_build"):
@@ -100,6 +104,21 @@ func _aplicar_reglas() -> void:
 		for enemigo in get_tree().get_nodes_in_group("enemigo"):
 			_on_enemigo_creado(enemigo)
 		_programar_oleada()
+
+func _equipar_taser_inicial() -> void:
+	# Solo con el inventario de armas de la integración final; con el jugador
+	# anterior (sin armas) no hace nada.
+	if not taser_inicial or not "armas_equipadas" in _jugador or not _jugador.has_method("aplicar_mejora"):
+		return
+	if _jugador.armas_equipadas.has("taser"):
+		return
+	if _jugador.aplicar_mejora("taser"):
+		# El Taser inicial no cuenta como mejora elegida: no se puede deshacer.
+		if "historial_build" in _jugador:
+			_jugador.historial_build.pop()
+		_jugador.ultimo_mensaje_build = "Happy Hour: Taser equipado desde el inicio"
+		if _jugador.has_method("actualizar_hud_build"):
+			_jugador.actualizar_hud_build()
 
 func _process(delta: float) -> void:
 	if terminado:
@@ -128,8 +147,14 @@ func _input(event: InputEvent) -> void:
 	# solo R reinicia. Este nodo va después del HUD, así que recibe la tecla primero.
 	if not terminado:
 		return
-	if event is InputEventKey and event.pressed and (event.keycode == KEY_P or event.keycode == KEY_F3):
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode == KEY_P or event.keycode == KEY_F3:
 		get_viewport().set_input_as_handled()
+	elif (event.keycode == KEY_M or event.keycode == KEY_ESCAPE) and ResourceLoader.exists(ESCENA_MENU):
+		get_viewport().set_input_as_handled()
+		get_tree().paused = false
+		get_tree().change_scene_to_file(ESCENA_MENU)
 
 func _elegir_mejora_automatica() -> bool:
 	if not mejora_automatica or _mundo == null:
@@ -265,9 +290,10 @@ func _terminar(motivo: String) -> void:
 	var texto_controles = _mundo.get_node_or_null("HUD/TextoControles")
 	if texto_controles != null:
 		texto_controles.text = "FIN — R jugar otra vez"
-	_label_final.text = "%s\n\nPUNTAJE: %d%s\n\nBajas: %d   Monedas: %d   Cajas: %d\nRécord: %d\n\nR — jugar otra vez" % [
+	_label_final.text = "%s\n\nPUNTAJE: %d%s\n\nBajas: %d   Monedas: %d   Cajas: %d\nRécord: %d\n\nR — jugar otra vez%s" % [
 		motivo, puntaje, "   ¡NUEVO RÉCORD!" if es_record else "",
 		bajas, monedas, cajas, record,
+		"     M — menú principal" if ResourceLoader.exists(ESCENA_MENU) else "",
 	]
 	_panel_final.show()
 	_actualizar_hud(0.0)
