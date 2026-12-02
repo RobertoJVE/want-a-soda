@@ -1,12 +1,24 @@
 extends SceneTree
 
-# Pruebas de QA del mundo: ruta táctica hacia el paquete (#1) y posición del paquete (#3).
-# Usa mundo.gd sin el resto de la escena (sin jugador ni mapa) y le pone obstáculos a mano.
+# Pruebas de QA del mundo:
+# - Integridad (INT): mundo.tscn usa mundo.gd, los nodos que usan los demás existen y no
+#   quedan marcas de conflicto de git. Protege merges grandes como la integración de Guille.
+# - Ruta táctica hacia el paquete (#1) y posición del paquete (#3), usando mundo.gd sin el
+#   resto de la escena (sin jugador ni mapa) y con obstáculos puestos a mano.
+#
+# Los scripts se cargan con load() y no con preload(): si mundo.gd no compila, preload
+# rompería todo el runner antes de empezar; así la prueba de integridad lo reporta.
 
-const MundoScript = preload("res://mundo.gd")
-const MapaScript = preload("res://scripts/gameplay/mapa_horizontal.gd")
 const TIMEOUT_SEGUNDOS := 30.0
+const RUTA_MUNDO_GD := "res://mundo.gd"
+const RUTA_MUNDO_TSCN := "res://mundo.tscn"
+const NODOS_REQUERIDOS := ["MissionController", "GeneradorEnemigos", "TaserRecursivo",
+	"CheckpointController", "MenuNivel", "HUD/PanelArboles", "HUD/TextoControles",
+	"Jugador(Amado Neftali)"]
+const MARCAS_CONFLICTO := ["<<<<<<<", "=======", ">>>>>>>"]
 
+var MundoScript # sin tipo: se leen sus constantes (MARGEN_PAQUETE, PASO_CELDA...) en ejecución
+var MapaScript
 var _fallos: Array[String] = []
 var _pasan := 0
 
@@ -25,18 +37,84 @@ func _assert(nombre: String, condicion: bool) -> void:
 		push_error("FAIL: " + nombre)
 
 func _run() -> void:
-	var mundo = MundoScript.new()
-	root.add_child(mundo)
-	current_scene = mundo # _obtener_enemigos_activos() busca en la escena actual.
-	await process_frame
+	var mundo_gd_ok := _probar_integridad_escena()
+	_probar_sin_marcas_de_conflicto()
 
-	_probar_destino_junto_a_vehiculo(mundo)
-	_probar_bolito_sobre_el_paquete(mundo)
-	_probar_paquete_nunca_dentro_de_vehiculo(mundo)
+	if mundo_gd_ok:
+		MundoScript = load(RUTA_MUNDO_GD)
+		MapaScript = load("res://scripts/gameplay/mapa_horizontal.gd")
+		var mundo = MundoScript.new()
+		root.add_child(mundo)
+		current_scene = mundo # _obtener_enemigos_activos() busca en la escena actual.
+		await process_frame
 
-	mundo.queue_free()
+		_probar_destino_junto_a_vehiculo(mundo)
+		_probar_bolito_sobre_el_paquete(mundo)
+		_probar_paquete_nunca_dentro_de_vehiculo(mundo)
+
+		mundo.queue_free()
+	else:
+		push_error("Se saltan las pruebas #1 y #3: mundo.gd no carga.")
+
 	print("QA: %d PASAN, %d FALLAN" % [_pasan, _fallos.size()])
 	quit(0 if _fallos.is_empty() else 1)
+
+# --- Integridad de la escena principal ---
+
+# Devuelve si mundo.gd carga; las pruebas #1 y #3 lo necesitan.
+func _probar_integridad_escena() -> bool:
+	var script = load(RUTA_MUNDO_GD)
+	var script_ok: bool = script != null and script.can_instantiate()
+	_assert("INT mundo.gd carga sin errores", script_ok)
+
+	var escena = load(RUTA_MUNDO_TSCN)
+	_assert("INT mundo.tscn carga", escena is PackedScene)
+	if not (escena is PackedScene):
+		return script_ok
+	var instancia: Node = escena.instantiate()
+	var script_raiz = instancia.get_script()
+	_assert("INT mundo.tscn usa mundo.gd en el nodo raíz",
+		script_raiz != null and script_raiz.resource_path == RUTA_MUNDO_GD)
+	_assert("INT el nodo raíz tiene _actualizar_ruta_tactica", instancia.has_method("_actualizar_ruta_tactica"))
+
+	var faltan: Array[String] = []
+	for ruta in NODOS_REQUERIDOS:
+		if instancia.get_node_or_null(ruta) == null:
+			faltan.append(ruta)
+	_assert("INT existen los nodos que usan los demás scripts" + ("" if faltan.is_empty() else " (faltan: %s)" % ", ".join(faltan)),
+		faltan.is_empty())
+	instancia.free() # instantiate() sin add_child: no corre ningún _ready().
+	return script_ok
+
+# Recorre res:// (sin carpetas ocultas como .godot) y busca líneas que empiecen con una
+# marca de conflicto de git en los .gd, los .tscn y project.godot.
+func _probar_sin_marcas_de_conflicto() -> void:
+	var hallazgos: Array[String] = []
+	var revisados := _buscar_marcas_conflicto("res://", hallazgos)
+	var detalle := "" if hallazgos.is_empty() else " (en: %s)" % ", ".join(hallazgos.slice(0, 5))
+	_assert("INT sin marcas de conflicto en %d archivos .gd/.tscn/project.godot%s" % [revisados, detalle],
+		hallazgos.is_empty() and revisados > 0)
+
+func _buscar_marcas_conflicto(carpeta: String, hallazgos: Array[String]) -> int:
+	var dir := DirAccess.open(carpeta)
+	if dir == null:
+		return 0
+	var revisados := 0
+	for sub in dir.get_directories():
+		if not sub.begins_with("."):
+			revisados += _buscar_marcas_conflicto(carpeta.path_join(sub), hallazgos)
+	for archivo in dir.get_files():
+		var ruta := carpeta.path_join(archivo)
+		if not (archivo.ends_with(".gd") or archivo.ends_with(".tscn") or ruta == "res://project.godot"):
+			continue
+		revisados += 1
+		var lineas := FileAccess.get_file_as_string(ruta).split("\n")
+		for i in range(lineas.size()):
+			for marca in MARCAS_CONFLICTO:
+				if lineas[i].begins_with(marca):
+					hallazgos.append("%s:%d" % [ruta, i + 1])
+					break
+	return revisados
 
 func _id_celda(pos: Vector2) -> String:
 	return "%d_%d" % [int(round(pos.x / mundo_paso())), int(round(pos.y / mundo_paso()))]
