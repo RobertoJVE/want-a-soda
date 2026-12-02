@@ -4,6 +4,9 @@ extends Node2D
 const MAX_TARGETS := 8
 
 @export var dano: int = 10
+## Multiplicador de modo (Happy Hour pone 2.0). Se aplica encima de `dano`, que el
+## jugador recalcula en cada disparo, así el multiplicador no se pierde.
+@export var multiplicador_dano: float = 1.0
 @export var max_targets: int = 3
 @export var alcance_inicial: float = 360.0
 @export var alcance_salto: float = 360.0
@@ -92,7 +95,7 @@ func _encadenar_recursivo(
 	profundidad_real = profundidad
 	ultimo_objetivo_profundo_id = id
 	var posicion_actual: Vector2 = actual.global_position
-	actual.recibir_dano(maxi(1, roundi(dano * pow(atenuacion, profundidad - 1))))
+	actual.recibir_dano(maxi(1, roundi(dano * multiplicador_dano * pow(atenuacion, profundidad - 1))))
 	resultado.append(actual)
 	# Paso recursivo: buscar el vecino no visitado y resolver el resto.
 	var siguiente := _buscar_mas_cercano(posicion_actual, candidatos, visitados)
