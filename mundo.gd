@@ -334,7 +334,9 @@ func _recoger_paquete_cigarros() -> void:
 	if mission_controller != null and mission_controller.has_method("registrar_hecho"):
 		mission_controller.registrar_hecho("cigarros", cigarros_recogidos, mission_controller.run_token)
 
-	if cigarros_recogidos % 5 == 0 and jugador != null:
+	# subir_nivel() no revisa el tope (ganar_xp sí); en el nivel máximo el paquete se recoge
+	# igual, pero el bonus no sube de nivel.
+	if cigarros_recogidos % 5 == 0 and jugador != null and jugador.nivel_actual < jugador.NIVEL_MAXIMO:
 		if jugador.has_method("subir_nivel"):
 			jugador.subir_nivel()
 		if jugador.has_method("_abrir_mejora_pendiente"):

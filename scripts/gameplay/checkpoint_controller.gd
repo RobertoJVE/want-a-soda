@@ -1,12 +1,16 @@
 extends Node
 
+const RUTA_MENU_MUERTE := "res://scripts/ui/menu_muerte.gd"
+
 var _derrota_activa := false
+var _reiniciando := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var jugador = get_parent().get_node_or_null("Jugador(Amado Neftali)")
 	if jugador != null:
 		jugador.murio.connect(activar_derrota)
+	_crear_menu_muerte()
 	var reiniciar = get_parent().get_node_or_null("HUD/PanelDerrota/Reiniciar")
 	if reiniciar != null:
 		reiniciar.pressed.connect(reiniciar_partida)
@@ -46,7 +50,22 @@ func activar_derrota() -> void:
 		panel.get_node("Reiniciar").grab_focus()
 	_actualizar_estado("DERROTA")
 
+# El menú de muerte (Game Over) se crea por código para no tocar mundo.tscn. Se agrega
+# diferido porque en _ready el padre todavía está montando sus hijos. Al morir, el menú
+# esconde HUD/PanelDerrota (no se borra: tree_demo_panel y las pruebas lo usan).
+func _crear_menu_muerte() -> void:
+	var script = load(RUTA_MENU_MUERTE)
+	if script == null or get_parent() == null:
+		return
+	var menu = script.new()
+	menu.name = "MenuMuerte"
+	get_parent().add_child.call_deferred(menu)
+
+# R, el botón Reintentar o ambos en el mismo frame recargan la escena una sola vez.
 func reiniciar_partida() -> void:
+	if _reiniciando:
+		return
+	_reiniciando = true
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

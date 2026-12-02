@@ -51,6 +51,10 @@ func _abrir() -> void:
 	var mundo = get_tree().current_scene
 	if mundo.get_node("MenuNivel").visible or mundo.get_node("HUD/PanelDerrota").visible:
 		return
+	# Al morir, el menú de muerte esconde PanelDerrota; F3 tampoco abre debajo del Game Over.
+	var menu_muerte = get_tree().get_first_node_in_group("menu_muerte")
+	if menu_muerte != null and menu_muerte.visible:
+		return
 	_pausa_previa = get_tree().paused
 	get_tree().paused = true
 	_aviso = ""
