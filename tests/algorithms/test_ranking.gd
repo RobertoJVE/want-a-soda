@@ -2,6 +2,7 @@ extends SceneTree
 
 class RankingEnMemoria extends "res://visualizador_grafo_ranking.gd":
 	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
 		_construir_ui()
 
 var _ranking: RankingEnMemoria
@@ -28,12 +29,15 @@ func _run() -> void:
 	_assert("ranking vacío devuelve -1", _ranking.busqueda_binaria_puntaje([], 20) == -1)
 
 	_enviar_tecla(KEY_R)
+	await process_frame
 	_assert("R queda libre para reiniciar", not _ranking.panel_ranking.visible)
 	_ranking.panel_ranking.hide()
 	_enviar_tecla(KEY_K)
-	_assert("K abre el ranking", _ranking.panel_ranking.visible)
+	await process_frame
+	_assert("K abre y pausa el ranking", _ranking.panel_ranking.visible and paused)
 	_enviar_tecla(KEY_K)
-	_assert("K cierra el ranking", not _ranking.panel_ranking.visible)
+	await process_frame
+	_assert("K cierra y restaura la pausa anterior", not _ranking.panel_ranking.visible and not paused)
 
 	_ranking.free()
 	print("Total: %d | PASAN: %d | FALLAN: %d" % [_pasan + _fallan, _pasan, _fallan])
@@ -52,7 +56,10 @@ func _enviar_tecla(tecla: Key) -> void:
 	var evento := InputEventKey.new()
 	evento.keycode = tecla
 	evento.pressed = true
-	_ranking._unhandled_input(evento)
+	Input.parse_input_event(evento)
+	var liberacion := evento.duplicate() as InputEventKey
+	liberacion.pressed = false
+	Input.parse_input_event(liberacion)
 
 func _assert(nombre: String, condicion: bool) -> void:
 	if condicion:
