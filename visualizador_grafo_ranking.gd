@@ -13,6 +13,7 @@ var tiempo_partida: float = 0.0
 var enemigos_eliminados: int = 0
 var partida_registrada: bool = false
 var ranking_datos: Array[Dictionary] = []
+var _pausa_previa := false
 
 # --- NODOS DE INTERFAZ ---
 var panel_ranking: PanelContainer
@@ -40,6 +41,20 @@ func _process(delta: float) -> void:
 			tiempo_partida += maxf(delta, 0.0)
 
 
+func _input(event: InputEvent) -> void:
+	if not panel_ranking.visible or not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode == KEY_K and not event.shift_pressed:
+		_cerrar_ranking()
+	elif event.keycode != KEY_F3:
+		return
+	get_viewport().set_input_as_handled()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	# El buscador puede escribir P antes de bloquear el atajo de pausa.
+	if panel_ranking.visible and event is InputEventKey and event.keycode == KEY_P:
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
@@ -48,8 +63,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if key_event.keycode == KEY_K:
-		panel_ranking.visible = not panel_ranking.visible
 		if panel_ranking.visible:
+			_cerrar_ranking()
+		else:
+			_pausa_previa = get_tree().paused
+			get_tree().paused = true
+			panel_ranking.show()
 			_actualizar_vista_ranking()
 		get_viewport().set_input_as_handled()
 		return
@@ -61,6 +80,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
+func _cerrar_ranking() -> void:
+	input_busqueda.release_focus()
+	panel_ranking.hide()
+	get_tree().paused = _pausa_previa
 
 # ============================================================================
 # ORDENAMIENTO QUICKSORT O(n log n) Y BÚSQUEDA BINARIA O(log n)
