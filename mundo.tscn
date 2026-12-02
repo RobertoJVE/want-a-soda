@@ -4,7 +4,17 @@
 [ext_resource type="PackedScene" uid="uid://63rgpkkqnr8u" path="res://enemigo(gordo_bolito).tscn" id="2_lgngo"]
 [ext_resource type="Script" uid="uid://ca3ccke884fp7" path="res://generador_enemigos.gd" id="3_fw4w5"]
 [ext_resource type="PackedScene" uid="uid://cn3leyhok70d0" path="res://hud.tscn" id="4_otwa2"]
+<<<<<<< Updated upstream
 [ext_resource type="PackedScene" uid="uid://6gvv5qm3ere4" path="res://menu_nivel.tscn" id="5_aou4a"]
+=======
+[ext_resource type="Script" uid="uid://syml5is1eft3" path="res://scripts/gameplay/taser_recursivo.gd" id="5_taser"]
+[ext_resource type="Script" uid="uid://dgmhury68nomu" path="res://scripts/gameplay/checkpoint_controller.gd" id="6_controller"]
+[ext_resource type="PackedScene" uid="uid://6gvv5qm3ere4" path="res://menu_nivel.tscn" id="7_menu"]
+[ext_resource type="Script" uid="uid://dxgf0shukl425" path="res://scripts/gameplay/mapa_horizontal.gd" id="8_mapa"]
+[ext_resource type="Script" uid="uid://djkchfjy00g8x" path="res://scripts/gameplay/mission_controller.gd" id="9_misiones"]
+[ext_resource type="Script" uid="uid://cf07td5a0476r" path="res://scripts/ui/menu_muerte.gd" id="10_pij3u"]
+[ext_resource type="Script" uid="uid://dn0f56k70m13r" path="res://visualizador_grafo_ranking.gd" id="11_0oi55"]
+>>>>>>> Stashed changes
 
 [node name="Mundo" type="Node2D" unique_id=821478606]
 
@@ -25,4 +35,14 @@ autostart = true
 
 [node name="MenuNivel" parent="." unique_id=1987380654 instance=ExtResource("5_aou4a")]
 
+<<<<<<< Updated upstream
 [connection signal="timeout" from="GeneradorEnemigos/Timer" to="GeneradorEnemigos" method="_on_timer_timeout"]
+=======
+[node name="MenuMuerte" type="CanvasLayer" parent="." unique_id=1121240435]
+script = ExtResource("10_pij3u")
+
+[node name="VisualizadorEstructuras" type="CanvasLayer" parent="." unique_id=1740015654]
+script = ExtResource("11_0oi55")
+
+[connection signal="timeout" from="TaserRecursivo/Timer" to="TaserRecursivo" method="_on_timer_timeout"]
+>>>>>>> Stashed changes

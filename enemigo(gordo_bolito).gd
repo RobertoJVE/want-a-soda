@@ -1,7 +1,21 @@
 extends CharacterBody2D
 
+<<<<<<< Updated upstream
 var speed = 150.0 
 var vida = 15 
+=======
+signal muerte_real(id: int)
+signal moneda_creada(moneda: Node)
+signal decision_tomada(enemigo: Node, resultado: Dictionary)
+
+const DecisionTreeScript = preload("res://scripts/algorithms/enemy_decision_tree.gd")
+const CONTACTO := 50.0
+const COOLDOWN_ATAQUE := 1.0
+const DURACION_RETROCESO := 0.35
+
+var speed = 92.0
+var vida = 30
+>>>>>>> Stashed changes
 var dano = 2
 var attack_cooldown = 0.0 
 var player = null

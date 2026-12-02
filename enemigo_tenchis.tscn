@@ -1,0 +1,62 @@
+[gd_scene format=3 uid="uid://pis2igx66fa7"]
+
+[ext_resource type="Script" uid="uid://cdfwmnrrc351t" path="res://enemigo_tenchis.gd" id="1_totxt"]
+[ext_resource type="Texture2D" uid="uid://c72swbgf3fxav" path="res://assets/maps/Tenchis_enemigo.png" id="2_totxt"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_by24i"]
+radius = 42.0
+height = 120.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_svvmj"]
+atlas = ExtResource("2_totxt")
+region = Rect2(0, 0, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3llln"]
+atlas = ExtResource("2_totxt")
+region = Rect2(1024, 0, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vb125"]
+atlas = ExtResource("2_totxt")
+region = Rect2(2048, 0, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r6y36"]
+atlas = ExtResource("2_totxt")
+region = Rect2(3072, 0, 1024, 1024)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_u18l2"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_svvmj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3llln")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vb125")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r6y36")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 8.0
+}]
+
+[node name="EnemigoTenchis" type="CharacterBody2D" unique_id=1382882370 groups=["enemigo"]]
+scale = Vector2(0.6, 0.6)
+collision_layer = 4
+collision_mask = 5
+motion_mode = 1
+safe_margin = 0.001
+script = ExtResource("1_totxt")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=932353041]
+position = Vector2(-11, 6)
+shape = SubResource("CapsuleShape2D_by24i")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1231446529]
+position = Vector2(-10, 1.6666667)
+scale = Vector2(0.1866862, 0.16886394)
+sprite_frames = SubResource("SpriteFrames_u18l2")
+autoplay = "default"

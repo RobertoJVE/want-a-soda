@@ -11,6 +11,10 @@ config_version=5
 [application]
 
 config/name="Want a Soda? Amado y peligroso"
+<<<<<<< Updated upstream
+=======
+run/main_scene="uid://bahskv6gsiofs"
+>>>>>>> Stashed changes
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
