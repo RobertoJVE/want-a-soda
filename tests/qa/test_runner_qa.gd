@@ -15,6 +15,9 @@ extends "res://tests/datos_prueba.gd"
 # - Bug #4: con 2 elecciones pendientes, un doble clic real en el menú de nivel elige una
 #   sola mejora (el menú se reabre en el mismo frame con Boton1 bajo el cursor), también si
 #   el segundo clic llega lento (~400 ms) pero Godot lo marca como double_click.
+# - Atajo de jefes (JEF): la tecla B llama iniciar_fase_jefes() una sola vez (en
+#   GeneradorEnemigos o en el grupo "fase_jefes"), avisa si todavía no existe y no actúa con
+#   pausa, menú de nivel, derrota ni en Happy Hour.
 #
 # Los scripts se cargan con load() y no con preload(): si mundo.gd no compila, preload
 # rompería todo el runner antes de empezar; así la prueba de integridad lo reporta.
@@ -73,6 +76,8 @@ func _run() -> void:
 		await _probar_game_over_integracion()
 		await _probar_doble_clic_menu_nivel()
 		await _probar_doble_clic_lento()
+		await _probar_atajo_jefes()
+		await _probar_atajo_jefes_mundo_real()
 
 	print("QA: %d PASAN, %d FALLAN" % [_pasan, _fallos.size()])
 	quit(0 if _fallos.is_empty() else 1)
@@ -510,6 +515,138 @@ func _probar_doble_clic_lento() -> void:
 	_assert("#4 un clic normal tras el doble clic lento sí elige",
 		jugador.historial_build._data.size() - historial_inicial == 2 and jugador.elecciones_pendientes == 0)
 
+	paused = false
+	mundo.queue_free()
+	await process_frame
+
+# --- Atajo de demo B: fase de jefes ---
+
+class FaseJefesFalsa extends Node:
+	var llamadas := 0
+	func iniciar_fase_jefes() -> void:
+		llamadas += 1
+
+const RUTA_CHECKPOINT := "res://scripts/gameplay/checkpoint_controller.gd"
+
+# Mundo mínimo con el CheckpointController real, un GeneradorEnemigos sin la función y un
+# MenuNivel oculto. Así la prueba no depende de si los jefes de Guille ya entraron.
+func _crear_mundo_falso(con_happy_hour := false) -> Node:
+	var mundo := Node2D.new()
+	mundo.name = "MundoFalso"
+	var generador := Node.new()
+	generador.name = "GeneradorEnemigos"
+	mundo.add_child(generador)
+	var menu := CanvasLayer.new()
+	menu.name = "MenuNivel"
+	menu.hide()
+	mundo.add_child(menu)
+	if con_happy_hour:
+		var happy := Node.new()
+		happy.name = "HappyHour"
+		mundo.add_child(happy)
+	var controlador = load(RUTA_CHECKPOINT).new()
+	controlador.name = "CheckpointController"
+	mundo.add_child(controlador)
+	root.add_child(mundo)
+	current_scene = mundo
+	await process_frame
+	await process_frame # el aviso temporal se agrega diferido
+	return mundo
+
+func _crear_fase_falsa(mundo: Node) -> FaseJefesFalsa:
+	var fase := FaseJefesFalsa.new()
+	fase.name = "FaseJefesFalsa"
+	fase.add_to_group("fase_jefes")
+	mundo.add_child(fase)
+	return fase
+
+func _pulsar_b() -> void:
+	root.push_input(_tecla(KEY_B))
+	await process_frame
+	await process_frame # el aviso se muestra diferido
+
+func _cerrar_mundo_falso(mundo: Node) -> void:
+	paused = false
+	mundo.queue_free()
+	await process_frame
+
+func _probar_atajo_jefes() -> void:
+	# Sin la función en ningún lado: B avisa y no truena.
+	var mundo = await _crear_mundo_falso()
+	var aviso: Label = mundo.get_node_or_null("AvisoTemporal/Texto")
+	await _pulsar_b()
+	_assert("JEF sin iniciar_fase_jefes: B muestra 'Jefes todavía no disponibles'",
+		aviso != null and aviso.visible and aviso.text == "Jefes todavía no disponibles")
+	_assert("JEF sin iniciar_fase_jefes: la partida sigue sin pausa", not paused)
+	await _cerrar_mundo_falso(mundo)
+
+	# Nodo del grupo "fase_jefes": B lo llama una sola vez aunque se pulse dos veces.
+	mundo = await _crear_mundo_falso()
+	var fase := _crear_fase_falsa(mundo)
+	await _pulsar_b()
+	await _pulsar_b()
+	_assert("JEF B llama iniciar_fase_jefes() del grupo fase_jefes una sola vez (%d)" % fase.llamadas,
+		fase.llamadas == 1)
+	await _cerrar_mundo_falso(mundo)
+
+	# GeneradorEnemigos tiene prioridad sobre el grupo.
+	mundo = await _crear_mundo_falso()
+	mundo.get_node("GeneradorEnemigos").free()
+	var generador := FaseJefesFalsa.new()
+	generador.name = "GeneradorEnemigos"
+	mundo.add_child(generador)
+	fase = _crear_fase_falsa(mundo)
+	await _pulsar_b()
+	_assert("JEF B usa primero GeneradorEnemigos.iniciar_fase_jefes()",
+		generador.llamadas == 1 and fase.llamadas == 0)
+	await _cerrar_mundo_falso(mundo)
+
+	# Con el juego en pausa (P, F3, K y el menú de pausa pausan el árbol): no se llama.
+	mundo = await _crear_mundo_falso()
+	fase = _crear_fase_falsa(mundo)
+	paused = true
+	await _pulsar_b()
+	_assert("JEF con el juego en pausa B no hace nada", fase.llamadas == 0)
+	paused = false
+	await _pulsar_b()
+	_assert("JEF al reanudar B sí funciona (la pausa no gastó el atajo)", fase.llamadas == 1)
+	await _cerrar_mundo_falso(mundo)
+
+	# Con el menú de nivel abierto (aunque el árbol no estuviera en pausa): no se llama.
+	mundo = await _crear_mundo_falso()
+	fase = _crear_fase_falsa(mundo)
+	mundo.get_node("MenuNivel").show()
+	await _pulsar_b()
+	_assert("JEF con el menú de nivel abierto B no hace nada", fase.llamadas == 0)
+	await _cerrar_mundo_falso(mundo)
+
+	# Con la derrota activa (aunque se quite la pausa): no se llama.
+	mundo = await _crear_mundo_falso()
+	fase = _crear_fase_falsa(mundo)
+	mundo.get_node("CheckpointController").activar_derrota()
+	paused = false
+	await _pulsar_b()
+	_assert("JEF con la derrota activa B no hace nada", fase.llamadas == 0)
+	await _cerrar_mundo_falso(mundo)
+
+	# En Happy Hour: no se llama ni avisa.
+	mundo = await _crear_mundo_falso(true)
+	fase = _crear_fase_falsa(mundo)
+	aviso = mundo.get_node_or_null("AvisoTemporal/Texto")
+	await _pulsar_b()
+	_assert("JEF en Happy Hour B no hace nada", fase.llamadas == 0 and aviso != null and not aviso.visible)
+	await _cerrar_mundo_falso(mundo)
+
+# Con mundo.tscn real: vale antes y después de que entren los jefes. B o bien inicia la
+# fase (una sola vez) o bien avisa que no está disponible, y no deja la partida en pausa.
+func _probar_atajo_jefes_mundo_real() -> void:
+	var mundo = await _cargar_mundo_completo()
+	var controlador = mundo.get_node("CheckpointController")
+	var aviso: Label = mundo.get_node_or_null("AvisoTemporal/Texto")
+	await _pulsar_b()
+	var iniciada: bool = controlador._fase_jefes_iniciada
+	_assert("JEF mundo real: B inicia la fase de jefes o avisa que no está disponible",
+		iniciada or (aviso != null and aviso.visible and aviso.text == "Jefes todavía no disponibles"))
 	paused = false
 	mundo.queue_free()
 	await process_frame
