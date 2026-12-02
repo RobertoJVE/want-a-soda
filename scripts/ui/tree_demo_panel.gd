@@ -7,10 +7,12 @@ extends ColorRect
 
 const BOTONES_DEMO_OCULTOS := ["Baja", "Recoger", "Lejos", "Retirar", "Atacar", "Esperar"]
 const AVISO_PAUSA := "Cierra F3 para reanudar"
+const TEXTO_CONTROLES_F3 := "PAUSA — F3 cerrar árboles | R reiniciar"
 
 var misiones: Node
 var _pausa_previa := false
 var _aviso := ""
+var _texto_controles_previo := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -52,6 +54,12 @@ func _abrir() -> void:
 	_pausa_previa = get_tree().paused
 	get_tree().paused = true
 	_aviso = ""
+	# La línea inferior del HUD la escribe CheckpointController; F3 pausa sin pasar por él,
+	# así que el panel guarda ese texto, avisa la pausa y lo devuelve al cerrar.
+	var controles := _texto_controles()
+	if controles != null:
+		_texto_controles_previo = controles.text
+		controles.text = TEXTO_CONTROLES_F3
 	show()
 	$Scroll.scroll_vertical = 0
 	_actualizar(misiones.obtener_vista())
@@ -63,6 +71,12 @@ func _cerrar() -> void:
 	hide()
 	_aviso = ""
 	get_tree().paused = _pausa_previa
+	var controles := _texto_controles()
+	if controles != null and controles.text == TEXTO_CONTROLES_F3:
+		controles.text = _texto_controles_previo
+
+func _texto_controles() -> Label:
+	return get_parent().get_node_or_null("TextoControles") as Label
 
 func _intentar_bloqueada() -> void:
 	misiones.intentar_completar("derrotar_5_bolitos")
