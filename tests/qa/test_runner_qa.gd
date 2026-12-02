@@ -7,6 +7,8 @@ extends SceneTree
 #   resto de la escena (sin jugador ni mapa) y con obstáculos puestos a mano.
 # - Bug #5: el bonus de 5 paquetes de cigarros no sube a Amado más allá de NIVEL_MAXIMO,
 #   pero el paquete se recoge igual (misión y diccionario EstadoMundo).
+# - Bug #2: el mensaje de "Deshacer mejora anterior" sale en un aviso temporal visible
+#   (antes iba a HUD/PanelCheckpoint/TextoBuild, que está oculto) y nunca tapa el Game Over.
 #
 # Los scripts se cargan con load() y no con preload(): si mundo.gd no compila, preload
 # rompería todo el runner antes de empezar; así la prueba de integridad lo reporta.
@@ -60,6 +62,7 @@ func _run() -> void:
 
 	if mundo_gd_ok:
 		await _probar_cigarros_nivel_maximo()
+		await _probar_aviso_deshacer()
 
 	print("QA: %d PASAN, %d FALLAN" % [_pasan, _fallos.size()])
 	quit(0 if _fallos.is_empty() else 1)
@@ -238,6 +241,59 @@ func _probar_cigarros_nivel_maximo() -> void:
 	mundo.cigarros_recogidos = 9
 	mundo._recoger_paquete_cigarros()
 	_assert("#5 en nivel %d el bonus sí sube al máximo" % (maximo - 1), jugador.nivel_actual == maximo)
+
+	paused = false
+	mundo.queue_free()
+	await process_frame
+
+# --- Bug #2: aviso visible al deshacer una mejora ---
+
+func _probar_aviso_deshacer() -> void:
+	var mundo = await _cargar_mundo_completo()
+	var jugador = mundo.get_node("Jugador(Amado Neftali)")
+	var menu = mundo.get_node("MenuNivel")
+	var boton_deshacer: Button = menu.get_node("VBoxContainer/Button")
+	var controles: Label = mundo.get_node("HUD/TextoControles")
+	var aviso: Label = mundo.get_node_or_null("AvisoTemporal/Texto")
+	_assert("#2 existe el aviso temporal, oculto al empezar", aviso != null and not aviso.visible)
+	if aviso == null:
+		mundo.queue_free()
+		await process_frame
+		return
+	var capa: CanvasLayer = aviso.get_parent()
+	_assert("#2 el aviso se dibuja encima del menú de nivel", capa.layer > menu.layer)
+
+	# Caso 1: historial vacío. Se abre el menú de mejoras como al subir de nivel.
+	jugador.elecciones_pendientes = 2
+	jugador._abrir_mejora_pendiente()
+	var controles_antes := controles.text
+	boton_deshacer.pressed.emit()
+	await process_frame
+	_assert("#2 historial vacío: el aviso se ve con su mensaje",
+		aviso.is_visible_in_tree() and aviso.text == "Undo: historial vacío (sin cambios)")
+	_assert("#2 el aviso no toca HUD/TextoControles", controles.text == controles_antes)
+	await create_timer(2.8, true).timeout
+	_assert("#2 el aviso se esconde solo (2.5 s), aun con el juego en pausa", paused and not aviso.visible)
+
+	# Caso 2: se elige una mejora, el menú se reabre (queda otra elección) y se deshace.
+	_assert("#2 se elige una mejora", menu.seleccionar_mejora(0) and menu.visible)
+	boton_deshacer.pressed.emit()
+	await process_frame
+	_assert("#2 tras elegir una mejora: el aviso dice que restauró el build",
+		aviso.is_visible_in_tree() and aviso.text == "Undo LIFO: build anterior restaurado")
+
+	# Al morir con el aviso en pantalla, se esconde (no queda encima del Game Over).
+	menu.hide()
+	paused = false
+	jugador.recibir_dano(1000)
+	await process_frame
+	_assert("#2 al morir el aviso se esconde y se ve el Game Over",
+		not aviso.visible and mundo.get_node("HUD/PanelDerrota").visible)
+
+	# Con la derrota activa, deshacer no vuelve a mostrar el aviso.
+	menu.deshacer_solicitado.emit()
+	await process_frame
+	_assert("#2 con la derrota activa el aviso no se muestra", not aviso.visible)
 
 	paused = false
 	mundo.queue_free()
