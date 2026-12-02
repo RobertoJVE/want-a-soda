@@ -2,7 +2,7 @@
 
 Estos archivos son fixtures de planificación válidos como JSON, **no contenido instalado en el runtime Godot**. El esquema definitivo se implementará con Resources según DATA_SCHEMA. No constituyen una segunda fuente de balance de producción.
 
-- [Catálogo](catalog.fixture.json): tres armas/tres pasivos, cinco niveles completos por objeto, y los cuatro enemigos con los valores propuestos en BALANCE_DESIGN. Omite escenas conforme a la excepción de fixtures conceptuales, salvo `enemy_basic`, cuya escena ya existe (`res://enemigo(gordo_bolito).tscn`); `enemy_medium`, `miniboss` y `boss_cio` reciben `scene_path` cuando René cree sus escenas.
+- [Catálogo](catalog.fixture.json): tres armas/tres pasivos, cinco niveles completos por objeto, y los cuatro enemigos con los valores propuestos en BALANCE_DESIGN. Los cuatro enemigos declaran `scene_path`; solo `enemy_basic` tiene su escena existente (`res://enemigo(gordo_bolito).tscn`). René debe crear las escenas de `enemy_medium`, `miniboss` y `boss_cio` en las rutas declaradas antes de cargar el catálogo en runtime.
 - [Inventario](inventory.example.json): snapshot con IDs y niveles, sin Nodes ni HP.
 - [Perfil](profile.v1.example.json): guardado inicial sin resultados inventados.
 - [Oleada](wave.fixture.json): cinco eventos ilustrativos del contrato; no representa la curva completa de BALANCE_DESIGN. Referencia los cuatro EnemyDefinition del catálogo.

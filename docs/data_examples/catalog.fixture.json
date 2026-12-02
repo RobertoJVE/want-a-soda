@@ -253,6 +253,7 @@
       "move_speed_px_s": 110,
       "contact_cooldown_s": 1.0,
       "xp_reward": 5,
+      "scene_path": "res://enemigo(maton_nocturno).tscn",
       "behavior_id": "chase"
     },
     {
@@ -264,6 +265,7 @@
       "move_speed_px_s": 95,
       "contact_cooldown_s": 1.0,
       "xp_reward": 20,
+      "scene_path": "res://enemigo(encargado_cuadra).tscn",
       "behavior_id": "charge"
     },
     {
@@ -275,6 +277,7 @@
       "move_speed_px_s": 80,
       "contact_cooldown_s": 1.0,
       "xp_reward": 0,
+      "scene_path": "res://enemigo(cio_salva_cola).tscn",
       "behavior_id": "radial_boss"
     }
   ]
