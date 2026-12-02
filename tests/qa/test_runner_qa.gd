@@ -12,6 +12,9 @@ extends SceneTree
 # - Game Over de la integración (GO): HUD/PanelDerrota con menu_muerte.gd. R reinicia una
 #   sola vez al morir, F3 no abre el panel de árboles encima y SALIR vuelve al menú
 #   principal sin pausa.
+# - Bug #4: con 2 elecciones pendientes, un doble clic real en el menú de nivel elige una
+#   sola mejora (el menú se reabre en el mismo frame con Boton1 bajo el cursor), también si
+#   el segundo clic llega lento (~400 ms) pero Godot lo marca como double_click.
 #
 # Los scripts se cargan con load() y no con preload(): si mundo.gd no compila, preload
 # rompería todo el runner antes de empezar; así la prueba de integridad lo reporta.
@@ -67,6 +70,8 @@ func _run() -> void:
 		await _probar_cigarros_nivel_maximo()
 		await _probar_aviso_deshacer()
 		await _probar_game_over_integracion()
+		await _probar_doble_clic_menu_nivel()
+		await _probar_doble_clic_lento()
 
 	print("QA: %d PASAN, %d FALLAN" % [_pasan, _fallos.size()])
 	quit(0 if _fallos.is_empty() else 1)
@@ -377,3 +382,133 @@ func _probar_game_over_integracion() -> void:
 	await create_timer(0.8, true).timeout
 	_assert("GO SALIR lleva al menú principal sin pausa", current_scene != null
 		and current_scene.scene_file_path == "res://menu_principal.tscn" and not paused)
+
+# --- Bug #4: doble clic en el menú de nivel ---
+
+# En headless la ventana mide 64x64 y el stretch la escala: los clics se mandan con
+# coordenadas locales del viewport (push_input(evento, true)) para que lleguen a la GUI.
+func _clic_mouse(pos: Vector2, presionado: bool, doble := false) -> void:
+	var evento := InputEventMouseButton.new()
+	evento.button_index = MOUSE_BUTTON_LEFT
+	evento.position = pos
+	evento.global_position = pos
+	evento.pressed = presionado
+	evento.double_click = doble
+	evento.button_mask = MOUSE_BUTTON_MASK_LEFT if presionado else 0
+	root.push_input(evento, true)
+
+# La guarda del menú mide tiempo real (Time.get_ticks_msec). create_timer no sirve aquí:
+# en headless, con audio sonando (autoload de música), avanza más rápido que el reloj real.
+# Se esperan frames hasta pasar la guarda + 100 ms reales, con tope para no colgarse.
+const TOPE_FRAMES_GUARDA := 200000
+
+func _esperar_fin_guarda(menu) -> void:
+	await _esperar_ms_desde_apertura(menu, menu.GUARDA_CLIC_MS + 100)
+
+# Espera hasta que pasen al menos `ms` milisegundos reales desde que se abrió el menú.
+func _esperar_ms_desde_apertura(menu, ms: int) -> void:
+	for i in range(TOPE_FRAMES_GUARDA):
+		if Time.get_ticks_msec() - menu._abierto_en_ms >= ms:
+			return
+		await process_frame
+	push_error("#4 la espera de %d ms llegó al tope de %d frames" % [ms, TOPE_FRAMES_GUARDA])
+
+func _probar_doble_clic_menu_nivel() -> void:
+	var mundo = await _cargar_mundo_completo()
+	var jugador = mundo.get_node("Jugador(Amado Neftali)")
+	var menu = mundo.get_node("MenuNivel")
+	jugador.elecciones_pendientes = 2
+	jugador._abrir_mejora_pendiente()
+	# El jugador mira las opciones antes de hacer clic.
+	await _esperar_fin_guarda(menu)
+	var pos: Vector2 = menu.get_node("VBoxContainer/Boton1").get_global_rect().get_center()
+	var movimiento := InputEventMouseMotion.new()
+	movimiento.position = pos
+	movimiento.global_position = pos
+	root.push_input(movimiento, true)
+	await process_frame
+	var historial_inicial: int = jugador.historial_build._data.size()
+
+	# Doble clic: el primero elige y el menú se reabre; el segundo cae sobre el menú nuevo.
+	_clic_mouse(pos, true)
+	await process_frame
+	_clic_mouse(pos, false)
+	await process_frame
+	_clic_mouse(pos, true, true)
+	await process_frame
+	_clic_mouse(pos, false)
+	for i in range(3):
+		await process_frame
+	var elegidas: int = jugador.historial_build._data.size() - historial_inicial
+	_assert("#4 doble clic con 2 elecciones elige una sola mejora (%d)" % elegidas,
+		elegidas == 1 and jugador.elecciones_pendientes == 1)
+	_assert("#4 tras el doble clic el menú sigue abierto para la segunda elección", menu.visible and paused)
+
+	# Pasado el tiempo de guarda (del menú reabierto), un clic normal sí elige.
+	await _esperar_fin_guarda(menu)
+	_clic_mouse(pos, true)
+	await process_frame
+	_clic_mouse(pos, false)
+	for i in range(3):
+		await process_frame
+	_assert("#4 un clic después del tiempo de guarda sí elige",
+		jugador.historial_build._data.size() - historial_inicial == 2 and jugador.elecciones_pendientes == 0)
+
+	# La guarda es solo para el mouse: pulsar por código justo al abrir (Happy Hour y
+	# test_xp_menu lo hacen) sigue eligiendo.
+	jugador.elecciones_pendientes = 1
+	jugador._abrir_mejora_pendiente()
+	menu.get_node("VBoxContainer/Boton1").pressed.emit()
+	_assert("#4 pressed.emit() justo al abrir sigue eligiendo", jugador.elecciones_pendientes == 0)
+
+	paused = false
+	mundo.queue_free()
+	await process_frame
+
+# Revisión de Javier: un doble clic lento (segundo clic a ~400 ms, que ya pasó la guarda de
+# 350 ms) pero que Godot marca como double_click tampoco gasta la segunda mejora.
+func _probar_doble_clic_lento() -> void:
+	var mundo = await _cargar_mundo_completo()
+	var jugador = mundo.get_node("Jugador(Amado Neftali)")
+	var menu = mundo.get_node("MenuNivel")
+	jugador.elecciones_pendientes = 2
+	jugador._abrir_mejora_pendiente()
+	await _esperar_fin_guarda(menu)
+	var pos: Vector2 = menu.get_node("VBoxContainer/Boton1").get_global_rect().get_center()
+	var movimiento := InputEventMouseMotion.new()
+	movimiento.position = pos
+	movimiento.global_position = pos
+	root.push_input(movimiento, true)
+	await process_frame
+	var historial_inicial: int = jugador.historial_build._data.size()
+
+	# Primer clic: elige y el menú se reabre (_abierto_en_ms se reinicia).
+	_clic_mouse(pos, true)
+	await process_frame
+	_clic_mouse(pos, false)
+	await process_frame
+	# Segundo clic del doble clic, ~400 ms reales después de reabrirse.
+	await _esperar_ms_desde_apertura(menu, 400)
+	var ms_segundo_clic: int = Time.get_ticks_msec() - menu._abierto_en_ms
+	_clic_mouse(pos, true, true)
+	await process_frame
+	_clic_mouse(pos, false)
+	for i in range(3):
+		await process_frame
+	var elegidas: int = jugador.historial_build._data.size() - historial_inicial
+	_assert("#4 doble clic lento (%d ms, double_click) gasta una sola mejora (%d)" % [ms_segundo_clic, elegidas],
+		ms_segundo_clic > menu.GUARDA_CLIC_MS and elegidas == 1 and jugador.elecciones_pendientes == 1)
+	_assert("#4 tras el doble clic lento el menú sigue abierto", menu.visible and paused)
+
+	# Un clic normal (double_click = false) después de la espera sigue eligiendo.
+	_clic_mouse(pos, true, false)
+	await process_frame
+	_clic_mouse(pos, false)
+	for i in range(3):
+		await process_frame
+	_assert("#4 un clic normal tras el doble clic lento sí elige",
+		jugador.historial_build._data.size() - historial_inicial == 2 and jugador.elecciones_pendientes == 0)
+
+	paused = false
+	mundo.queue_free()
+	await process_frame
