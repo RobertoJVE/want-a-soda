@@ -29,10 +29,16 @@ Versión verificada: **Godot 4.7.2 stable**, renderer GL Compatibility.
 | **R** | Reiniciar la partida. La cola, el historial y el estado del mundo nacen limpios. |
 | **F3** | Abrir / cerrar el panel de árboles. **Pausa** el juego mientras está abierto; no borra enemigos. También se cierra con su botón. |
 | **K** | Abrir / cerrar el ranking (QuickSort y búsqueda binaria). Pausa el juego. No se abre sobre el menú de nivel, el panel F3 ni el Game Over. |
+| **Esc** | Abrir / cerrar el **menú de pausa**: continuar, reiniciar y salir al menú principal (los dos piden confirmación), volumen de música y general, pantalla completa y la guía de controles. Pausa todo, también el reloj de Happy Hour. No se abre sobre el menú de nivel, el Game Over, la victoria, el panel F3 ni el ranking. |
+| **I** | Abrir / cerrar el **inventario**: escopeta, armas (N/5) y pasivos (N/5) que Amado tiene en ese momento, con ícono y nivel. Pausa el juego; I o Esc lo cierran. |
+| **N** | Silenciar / activar la música (solo la música; el volumen general no cambia). |
+| **F11** | Pantalla completa / ventana. El juego arranca en pantalla completa y recuerda la elección. |
 
 **Game Over:** al llegar la vida a 0 aparece la pantalla de Game Over con **Reintentar (R)** y **SALIR**, que vuelve al menú principal.
 
-**Happy Hour:** partida de 60 segundos más intensa. Amado empieza con el Taser equipado, las mejoras se eligen solas al subir de nivel y el puntaje suma bajas, monedas y cajas con multiplicador de racha. En la **pantalla final**, **R** juega otra vez y **M** o **Esc** vuelven al menú principal (**solo en la pantalla final**, no durante la partida); P y F3 no hacen nada ahí.
+**Happy Hour:** partida de 60 segundos más intensa. Amado empieza con el Taser equipado, las mejoras se eligen solas al subir de nivel y el puntaje suma bajas, monedas y cajas con multiplicador de racha. En la **pantalla final** se escribe el nombre para su ranking propio (**Enter** guarda, **Esc** no guarda); después **R** juega otra vez y **M** o **Esc** vuelven al menú principal. Durante la partida, Esc abre el menú de pausa; en la pantalla final P y F3 no hacen nada.
+
+**Música:** el menú principal tiene su canción en loop; la partida normal y Happy Hour comparten otra canción que empieza en un punto al azar (Happy Hour la toca a ×1.25).
 
 ## Mecánicas
 
@@ -57,7 +63,7 @@ En pantalla se ven la barra de XP, el nivel, la vida, la oleada, la línea de co
 | **Cola FIFO** | Oleadas W01–W05 en orden de tiempo y secuencia, y luego oleadas continuas; aviso "¡Cuidado, ahí viene la Tenchis!". | `scripts/algorithms/spawn_queue.gd`, `generador_enemigos.gd` |
 | **Recursión** | Cadena eléctrica del Taser entre enemigos. | `scripts/gameplay/taser_recursivo.gd` (`_encadenar_recursivo`) |
 | **Árbol de decisión** | Cada bolito decide acercarse, retroceder, atacar o esperar. **F3** muestra la última decisión del bolito más cercano. | `scripts/algorithms/enemy_decision_tree.gd`, `enemigo(gordo_bolito).gd` |
-| **Lista** | Armas y pasivos equipados (`armas_equipadas`, `pasivos_equipados`); el menú de nivel ofrece subirlos de nivel o agregar nuevos. | `jugador(amado_neftali).gd` |
+| **Lista** | Armas y pasivos equipados (`armas_equipadas`, `pasivos_equipados`); el menú de nivel ofrece subirlos de nivel o agregar nuevos. **I** los muestra en la cuadrícula del inventario. | `jugador(amado_neftali).gd`, `scripts/ui/inventario_ui.gd` |
 | **QuickSort y búsqueda binaria** | **K:** tabla del ranking ordenada por puntaje y buscador por puntaje (O(log n)) o por nombre. | `visualizador_grafo_ranking.gd` (`quicksort_ranking`, `busqueda_binaria_puntaje`) |
 
 ## Jefes y victoria
