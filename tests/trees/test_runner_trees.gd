@@ -94,21 +94,43 @@ func _run() -> void:
 	mundo.get_node("TaserRecursivo/Timer").stop()
 	jugador.get_node("TimerEscopeta").stop()
 	var panel = mundo.get_node("HUD/PanelArboles")
+	# Un bolito real de la partida, en contacto con Amado y listo para atacar, para
+	# comprobar que F3 no lo destruye y que muestra su decisión real.
+	var bolito_real = EnemyScene.instantiate()
+	mundo.add_child(bolito_real)
+	bolito_real.global_position = jugador.global_position + Vector2(40, 0)
+	bolito_real.player = jugador
+	bolito_real._physics_process(0.016)
+	var enemigos_antes := get_nodes_in_group("enemigo").size()
+	var pausa_antes: bool = paused
 	panel._abrir()
 	_assert("T29 panel F3 muestra modelos vivos", panel.visible and panel.get_node("Scroll/VBox/Arbol").text.contains("altura %d" % esperado["altura"]))
+	_assert("T29 F3 pausa la partida", paused)
 	var scroll = panel.get_node("Scroll")
 	_assert("T29 cerrar permanece dentro del panel", panel.get_node("Cerrar").position.y + panel.get_node("Cerrar").size.y <= panel.size.y)
+	var demos_ocultas := true
+	for nombre in ["Baja", "Recoger", "Lejos", "Retirar", "Atacar", "Esperar"]:
+		demos_ocultas = demos_ocultas and not panel.get_node("Scroll/VBox/" + nombre).visible
+	_assert("T29 botones de demo ocultos y bloqueada visible", demos_ocultas and panel.get_node("Scroll/VBox/Bloqueada").visible)
 	await process_frame
 	scroll.scroll_vertical = 10000
 	await process_frame
-	_assert("T29 último escenario accesible con scroll", scroll.get_node("VBox/Esperar").get_global_rect().intersects(scroll.get_global_rect()))
+	_assert("T29 último botón accesible con scroll", scroll.get_node("VBox/Bloqueada").get_global_rect().intersects(scroll.get_global_rect()))
 	scroll.scroll_vertical = 0
 	panel._intentar_bloqueada()
 	_assert("T04 rechazo visible", panel.get_node("Scroll/VBox/Estado").text.contains("BLOCKED"))
-	panel._preparar_decision("atacar")
-	panel._enemigo_demo._physics_process(0.016)
-	_assert("T22 demo registra golpe real", panel._historial_decisiones.has("atacar"))
+	await process_frame
+	_assert("T22 F3 no destruye enemigos de la partida", is_instance_valid(bolito_real) and not bolito_real.is_queued_for_deletion() and get_nodes_in_group("enemigo").size() == enemigos_antes)
+	_assert("T22 F3 muestra la decisión real del bolito", panel.get_node("Scroll/VBox/Estado").text.contains("ATACAR"))
+	var tecla_p := InputEventKey.new()
+	tecla_p.keycode = KEY_P
+	tecla_p.pressed = true
+	Input.parse_input_event(tecla_p)
+	await process_frame
+	_assert("T29 P con F3 abierto no reanuda", paused and panel.visible and panel.get_node("Scroll/VBox/Estado").text.contains("Cierra F3 para reanudar"))
 	panel._cerrar()
+	_assert("T29 cerrar F3 restaura la pausa previa", paused == pausa_antes and not panel.visible)
+	bolito_real.free()
 	_assert("T03 runtime raíz", misiones.arbol.raiz.completada and misiones.progreso["bajas"] == 0)
 	_assert("T16 token viejo", misiones.registrar_hecho("bajas", 999, -1)["code"] == "STALE_RUN")
 	var enemigo = EnemyScene.instantiate()
