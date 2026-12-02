@@ -1,0 +1,40 @@
+[gd_scene format=3 uid="uid://bahskv6gsiofs"]
+
+[ext_resource type="Script" uid="uid://q754pavsbpxj" path="res://scripts/ui/menu_principal.gd" id="1_bj1uy"]
+[ext_resource type="Texture2D" uid="uid://c8dl4cbgqhnta" path="res://assets/maps/Foto_menu.png" id="2_gmcsc"]
+
+[node name="MenuPrincipal" type="Control" unique_id=519099610]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_bj1uy")
+
+[node name="Fondo" type="TextureRect" parent="." unique_id=1653968661]
+texture_filter = 1
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture = ExtResource("2_gmcsc")
+
+[node name="Centro" type="CenterContainer" parent="." unique_id=1173701054]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Contenedor" type="VBoxContainer" parent="Centro" unique_id=293992201]
+layout_mode = 2
+
+[node name="Titulo" type="Label" parent="Centro/Contenedor" unique_id=1869256775]
+layout_mode = 2
+
+[node name="Subtitulo" type="Label" parent="Centro/Contenedor" unique_id=1308293208]
+layout_mode = 2
+
+[node name="BotonJugar" type="Button" parent="Centro/Contenedor" unique_id=346986962]
+layout_mode = 2
+
+[node name="BotonSalir" type="Button" parent="Centro/Contenedor" unique_id=900382252]
+layout_mode = 2

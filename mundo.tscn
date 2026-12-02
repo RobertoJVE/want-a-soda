@@ -29,7 +29,6 @@ script = ExtResource("5_taser")
 
 [node name="Timer" type="Timer" parent="TaserRecursivo" unique_id=1913348505]
 wait_time = 2.5
-autostart = true
 
 [node name="CheckpointController" type="Node" parent="." unique_id=661850352]
 script = ExtResource("6_controller")
