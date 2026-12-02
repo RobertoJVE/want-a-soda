@@ -2,7 +2,7 @@ extends CanvasLayer
 
 # ============================================================================
 # VISUALIZADOR EN VIVO DE RANKING (QUICKSORT O(n log n) + BÚSQUEDA BINARIA O(log n))
-# Tecla R: Ranking en vivo
+# Tecla K: Ranking en vivo
 # ============================================================================
 
 const RUTA_RANKING := "user://ranking_amado.json"
@@ -20,6 +20,11 @@ var input_busqueda: LineEdit
 var lbl_resultado_busqueda: Label
 
 func _ready() -> void:
+	# Happy Hour hereda el mundo y mantiene su propio puntaje.
+	if get_parent().scene_file_path != "res://mundo.tscn":
+		process_mode = Node.PROCESS_MODE_DISABLED
+		queue_free()
+		return
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_cargar_ranking()
@@ -50,14 +55,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo:
 		return
 
-	var foco := get_viewport().gui_get_focus_owner()
-	if foco is LineEdit:
-		if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
-			_ejecutar_busqueda_ranking()
-			get_viewport().set_input_as_handled()
+	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 
-	if key_event.keycode == KEY_R:
+	if key_event.keycode == KEY_K:
 		panel_ranking.visible = not panel_ranking.visible
 		if panel_ranking.visible:
 			_actualizar_vista_ranking()
@@ -256,7 +257,7 @@ func _agregar_etiqueta_atajos_hud() -> void:
 		return
 	var lbl := Label.new()
 	lbl.name = "AtajosEstructuras"
-	lbl.text = "R ranking (Ordenamiento/Búsqueda)"
+	lbl.text = "K ranking (Ordenamiento/Búsqueda)"
 	var texto_oleada := hud.get_node_or_null("TextoOleada") as Control
 	if texto_oleada != null:
 		lbl.position = Vector2(texto_oleada.position.x, texto_oleada.position.y + 28.0)
@@ -286,7 +287,7 @@ func _construir_ui() -> void:
 	panel_ranking.add_child(vbox_r)
 
 	var titulo_r := Label.new()
-	titulo_r.text = "RANKING DE VIGILANTES — QUICKSORT O(n log n) Y BÚSQUEDA BINARIA O(log n) [Tecla R]"
+	titulo_r.text = "RANKING DE VIGILANTES — QUICKSORT O(n log n) Y BÚSQUEDA BINARIA O(log n) [Tecla K]"
 	titulo_r.add_theme_color_override("font_color", Color(0.45, 0.88, 1.0))
 	vbox_r.add_child(titulo_r)
 
@@ -299,6 +300,7 @@ func _construir_ui() -> void:
 	vbox_r.add_child(hbox_busq)
 
 	input_busqueda = LineEdit.new()
+	input_busqueda.text_submitted.connect(func(_consulta: String): _ejecutar_busqueda_ranking())
 	input_busqueda.placeholder_text = "Buscar puntaje (ej. 2900 o 9999) o nombre..."
 	input_busqueda.custom_minimum_size = Vector2(430, 32)
 	hbox_busq.add_child(input_busqueda)

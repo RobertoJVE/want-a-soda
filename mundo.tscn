@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" uid="uid://6gvv5qm3ere4" path="res://menu_nivel.tscn" id="7_menu"]
 [ext_resource type="Script" uid="uid://dxgf0shukl425" path="res://scripts/gameplay/mapa_horizontal.gd" id="8_mapa"]
 [ext_resource type="Script" uid="uid://djkchfjy00g8x" path="res://scripts/gameplay/mission_controller.gd" id="9_misiones"]
+[ext_resource type="Script" path="res://visualizador_grafo_ranking.gd" id="10_ranking"]
 
 [node name="Mundo" type="Node2D" unique_id=821478606]
 script = ExtResource("1_pfhxm")
@@ -39,5 +40,8 @@ script = ExtResource("9_misiones")
 [node name="HUD" parent="." unique_id=1706278198 instance=ExtResource("4_otwa2")]
 
 [node name="MenuNivel" parent="." unique_id=675919018 instance=ExtResource("7_menu")]
+
+[node name="VisualizadorRanking" type="CanvasLayer" parent="."]
+script = ExtResource("10_ranking")
 
 [connection signal="timeout" from="TaserRecursivo/Timer" to="TaserRecursivo" method="_on_timer_timeout"]
