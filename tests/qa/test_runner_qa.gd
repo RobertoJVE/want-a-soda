@@ -238,6 +238,21 @@ func _probar_menu_muerte() -> void:
 	_assert("MM PanelDerrota queda escondido, no borrado", panel_derrota != null and not panel_derrota.visible)
 	_assert("MM la derrota deja el juego en pausa", paused)
 
+	# Aviso "R  REINICIAR": existe, aparece con el Game Over (tras la animación de entrada)
+	# y se dibuja después de la capa roja, en el mismo Control, así que no queda tapado.
+	var aviso_r: Label = null
+	for etiqueta in menu.find_children("*", "Label", true, false):
+		if etiqueta.text == "R  REINICIAR":
+			aviso_r = etiqueta
+	_assert("MM existe el texto R  REINICIAR en el menú de muerte", aviso_r != null)
+	if aviso_r != null:
+		await create_timer(1.3, true).timeout
+		_assert("MM R  REINICIAR se ve al aparecer el Game Over",
+			aviso_r.is_visible_in_tree() and aviso_r.modulate.a > 0.99)
+		_assert("MM R  REINICIAR se dibuja encima de la capa roja",
+			aviso_r.get_parent() == menu._fondo_rojo.get_parent()
+			and aviso_r.get_index() > menu._fondo_rojo.get_index())
+
 	root.push_input(_tecla(KEY_F3))
 	await process_frame
 	_assert("MM F3 no abre el panel de árboles debajo del Game Over", not mundo.get_node("HUD/PanelArboles").visible)

@@ -7,6 +7,7 @@ var _fondo_rojo: ColorRect
 var _mat_rojo: ShaderMaterial
 var _lbl_game_over: Label
 var _boton_salir: Button
+var _lbl_reiniciar: Label
 var _capa_pixel: ColorRect
 var _mat_pixel: ShaderMaterial
 var _fuente_retro: SystemFont
@@ -164,6 +165,25 @@ void fragment() {
 	_boton_salir.pressed.connect(_on_salir_pressed)
 	caja_boton.add_child(_boton_salir)
 
+	# Aviso de R (lo atiende CheckpointController). Va después de _fondo_rojo en _raiz,
+	# así se dibuja encima de la capa roja; usa la misma fuente y colores que SALIR.
+	_lbl_reiniciar = Label.new()
+	_lbl_reiniciar.text = "R  REINICIAR"
+	_lbl_reiniciar.anchor_left = 0.0
+	_lbl_reiniciar.anchor_right = 1.0
+	_lbl_reiniciar.anchor_top = 0.72
+	_lbl_reiniciar.anchor_bottom = 0.80
+	_lbl_reiniciar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_reiniciar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_reiniciar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lbl_reiniciar.modulate.a = 0.0
+	_lbl_reiniciar.add_theme_font_override("font", _fuente_retro)
+	_lbl_reiniciar.add_theme_font_size_override("font_size", 26)
+	_lbl_reiniciar.add_theme_color_override("font_color", Color("#fef08a"))
+	_lbl_reiniciar.add_theme_color_override("font_outline_color", Color("#1a0303"))
+	_lbl_reiniciar.add_theme_constant_override("outline_size", 6)
+	_raiz.add_child(_lbl_reiniciar)
+
 func _ajustar_pivote_titulo() -> void:
 	_lbl_game_over.pivot_offset = _lbl_game_over.size * 0.5
 
@@ -258,6 +278,7 @@ func mostrar_game_over() -> void:
 	tween.tween_property(_lbl_game_over, "modulate:a", 1.0, 0.75).set_delay(0.15)
 	tween.tween_property(_lbl_game_over, "scale", Vector2.ONE, 0.75).set_delay(0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_boton_salir, "modulate:a", 1.0, 0.55).set_delay(0.45)
+	tween.tween_property(_lbl_reiniciar, "modulate:a", 1.0, 0.55).set_delay(0.45)
 
 	tween.chain().tween_callback(_activar_boton_salir)
 
