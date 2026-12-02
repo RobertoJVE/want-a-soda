@@ -117,6 +117,14 @@ func _process(delta: float) -> void:
 	if tiempo_restante <= 0.0:
 		_terminar("¡Se acabó el Happy Hour!")
 
+func _input(event: InputEvent) -> void:
+	# Con la pantalla final abierta, P (pausa) y F3 (árboles) no deben actuar:
+	# solo R reinicia. Este nodo va después del HUD, así que recibe la tecla primero.
+	if not terminado:
+		return
+	if event is InputEventKey and event.pressed and (event.keycode == KEY_P or event.keycode == KEY_F3):
+		get_viewport().set_input_as_handled()
+
 func _elegir_mejora_automatica() -> bool:
 	if not mejora_automatica or _mundo == null:
 		return false
@@ -241,6 +249,12 @@ func _terminar(motivo: String) -> void:
 	if derrota != null:
 		derrota.hide()
 	get_tree().paused = true
+	var texto_estado = _mundo.get_node_or_null("HUD/PanelCheckpoint/TextoEstado")
+	if texto_estado != null:
+		texto_estado.text = "Estado: HAPPY HOUR TERMINADO | R jugar otra vez"
+	var texto_controles = _mundo.get_node_or_null("HUD/TextoControles")
+	if texto_controles != null:
+		texto_controles.text = "FIN — R jugar otra vez"
 	_label_final.text = "%s\n\nPUNTAJE: %d%s\n\nBajas: %d   Monedas: %d   Cajas: %d\nRécord: %d\n\nR — jugar otra vez" % [
 		motivo, puntaje, "   ¡NUEVO RÉCORD!" if es_record else "",
 		bajas, monedas, cajas, record,
@@ -381,7 +395,15 @@ func _texto_flotante(posicion: Vector2, texto: String, color: Color) -> void:
 	label.text = texto
 	label.z_index = 50
 	label.position = posicion + Vector2(-20, -40)
-	_mundo.call_deferred("add_child", label)
+	# Puede llamarse desde un callback de física (muerte por bala): se agrega
+	# diferido y la animación arranca hasta que la etiqueta ya está en el árbol.
+	call_deferred("_animar_texto_flotante", label)
+
+func _animar_texto_flotante(label: Label) -> void:
+	if _mundo == null or not is_instance_valid(_mundo) or not _mundo.is_inside_tree():
+		label.free()
+		return
+	_mundo.add_child(label)
 	var tween := label.create_tween()
 	tween.tween_property(label, "position:y", label.position.y - 50.0, 0.7)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.7)
