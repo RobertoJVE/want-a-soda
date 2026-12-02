@@ -20,15 +20,51 @@ func _assert(nombre: String, bien: bool) -> void:
 		failed += 1
 		push_error("FAIL: " + nombre)
 
+# Calcula la forma esperada del árbol leyendo DEFINICIONES directamente
+# ([id, nombre, tipo, umbral, padre_id]), sin pasar por MissionTree, para que las
+# pruebas sigan siendo válidas si se agregan o quitan misiones.
+func _esperado_desde_definiciones() -> Dictionary:
+	var padres := {}
+	var hijos_raiz: Array[String] = []
+	var raiz_id := ""
+	var umbral_maximo := {}
+	for fila in MissionTreeScript.DEFINICIONES:
+		padres[fila[0]] = fila[4]
+		if fila[4] == "":
+			raiz_id = fila[0]
+		if fila[2] != "":
+			umbral_maximo[fila[2]] = maxi(umbral_maximo.get(fila[2], 0), fila[3])
+	var hojas := 0
+	var altura := 0
+	for id in padres:
+		if not padres.values().has(id):
+			hojas += 1
+		var profundidad := 0
+		var actual: String = id
+		while padres[actual] != "":
+			actual = padres[actual]
+			profundidad += 1
+		altura = maxi(altura, profundidad)
+	for fila in MissionTreeScript.DEFINICIONES:
+		if fila[4] == raiz_id:
+			hijos_raiz.append(fila[0])
+	return {"total": padres.size(), "enlaces": padres.size() - 1, "hijos_raiz": hijos_raiz,
+		"hojas": hojas, "altura": altura, "umbral_maximo": umbral_maximo}
+
 func _run() -> void:
+	var esperado := _esperado_desde_definiciones()
 	var arbol = MissionTreeScript.crear_desde_definiciones(MissionTreeScript.DEFINICIONES)
-	_assert("T01 ocho nodos", arbol != null and arbol.indice.size() == 8)
-	_assert("T01 siete enlaces", arbol.preorden().size() == 8 and arbol.raiz.hijos.size() == 2)
-	_assert("T01 altura cuatro", arbol.altura() == 4)
-	_assert("T01 dos hojas", arbol.contar_hojas() == 2)
+	_assert("T01 un nodo por misión (%d)" % esperado["total"], arbol != null and arbol.indice.size() == esperado["total"])
+	var enlaces := 0
+	for nodo in arbol.indice.values():
+		enlaces += nodo.hijos.size()
+	_assert("T01 %d enlaces y %d ramas" % [esperado["enlaces"], esperado["hijos_raiz"].size()],
+		arbol.preorden().size() == esperado["total"] and enlaces == esperado["enlaces"] and arbol.raiz.hijos.size() == esperado["hijos_raiz"].size())
+	_assert("T01 altura %d" % esperado["altura"], arbol.altura() == esperado["altura"])
+	_assert("T01 %d hojas" % esperado["hojas"], arbol.contar_hojas() == esperado["hojas"])
 	_assert("T02 preorden y sangría", arbol.preorden()[3]["texto"] == "      Derrotar 5 bolitos")
-	arbol.actualizar_desde_progreso({"bajas": 0, "centavos": 0, "mejoras": 0})
-	_assert("T03 raíz y dos disponibles", arbol.raiz.completada and arbol.misiones_disponibles() == ["derrotar_1_bolito", "recoger_1_centavo"])
+	arbol.actualizar_desde_progreso({"bajas": 0, "centavos": 0, "mejoras": 0, "cigarros": 0})
+	_assert("T03 raíz y primera misión de cada rama disponibles", arbol.raiz.completada and arbol.misiones_disponibles() == esperado["hijos_raiz"])
 	_assert("T04 bloqueo sin cambio", arbol.completar_mision("derrotar_5_bolitos", {"bajas": 5})["code"] == "BLOCKED" and not arbol.indice["derrotar_5_bolitos"].completada)
 	_assert("T15 nodo desconocido", arbol.completar_mision("desconocido", {})["code"] == "UNKNOWN_ID")
 	_assert("T28 ID duplicado", MissionTreeScript.crear_desde_definiciones([["a", "A", "", 0, ""], ["a", "A", "", 0, ""]]) == null)
@@ -59,7 +95,7 @@ func _run() -> void:
 	jugador.get_node("TimerEscopeta").stop()
 	var panel = mundo.get_node("HUD/PanelArboles")
 	panel._abrir()
-	_assert("T29 panel F3 muestra modelos vivos", panel.visible and panel.get_node("Scroll/VBox/Arbol").text.contains("altura 4"))
+	_assert("T29 panel F3 muestra modelos vivos", panel.visible and panel.get_node("Scroll/VBox/Arbol").text.contains("altura %d" % esperado["altura"]))
 	var scroll = panel.get_node("Scroll")
 	_assert("T29 cerrar permanece dentro del panel", panel.get_node("Cerrar").position.y + panel.get_node("Cerrar").size.y <= panel.size.y)
 	await process_frame
@@ -100,7 +136,16 @@ func _run() -> void:
 	_assert("T11 quinta moneda abre objetivo", misiones.arbol.indice["recoger_5_centavos"].completada)
 	_assert("T12 mejora pendiente", not misiones.arbol.indice["elegir_mejora"].completada)
 	misiones.registrar_hecho("mejoras", 1, misiones.run_token)
-	_assert("T32 ocho completadas", misiones.arbol.preorden().all(func(fila): return fila["completada"]))
+	# Completa las ramas que faltan (hoy, la de cigarros) registrando hechos hasta el
+	# umbral más alto de cada tipo según DEFINICIONES. Si el controlador rechaza un
+	# tipo (por ejemplo UNKNOWN_EVENT) se corta el ciclo y la prueba falla abajo.
+	var id_hecho := 3000
+	for tipo in esperado["umbral_maximo"]:
+		while int(misiones.progreso.get(tipo, 0)) < esperado["umbral_maximo"][tipo]:
+			id_hecho += 1
+			if not misiones.registrar_hecho(tipo, id_hecho, misiones.run_token)["ok"]:
+				break
+	_assert("T32 las %d misiones completadas" % esperado["total"], misiones.arbol.preorden().all(func(fila): return fila["completada"]))
 	_assert("T15 repetida", misiones.intentar_completar("elegir_mejora")["code"] == "ALREADY_COMPLETED")
 	_assert("T29 panel ligado a runtime", mundo.get_node("HUD/PanelArboles").misiones == misiones)
 	var sano = EnemyScene.instantiate()
