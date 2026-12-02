@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 const WORLD = preload("res://mundo.tscn")
 const MONEDA = preload("res://moneda_xp.tscn")
@@ -22,6 +22,7 @@ var pasaron := 0
 var fallaron := 0
 
 func _initialize() -> void:
+	aislar()
 	create_timer(60.0, true).timeout.connect(func():
 		push_error("FAIL: timeout Stage 2")
 		quit(1)

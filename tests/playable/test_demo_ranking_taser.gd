@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 const MUNDO := "res://mundo.tscn"
 
@@ -6,6 +6,7 @@ var _pasan := 0
 var _fallan := 0
 
 func _init() -> void:
+	aislar()
 	create_timer(15.0, true).timeout.connect(func():
 		push_error("La prueba de la demo no terminó.")
 		quit(1))

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 const WorldScene = preload("res://mundo.tscn")
 const EnemyScene = preload("res://enemigo(gordo_bolito).tscn")
@@ -16,6 +16,7 @@ var _failed := 0
 const TIMEOUT_SEGUNDOS := 60.0
 
 func _init() -> void:
+	aislar()
 	create_timer(TIMEOUT_SEGUNDOS, true).timeout.connect(_abortar_por_timeout)
 	call_deferred("_run")
 
