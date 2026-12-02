@@ -59,7 +59,17 @@ func _crear_menu_muerte() -> void:
 		return
 	var menu = script.new()
 	menu.name = "MenuMuerte"
-	get_parent().add_child.call_deferred(menu)
+	_agregar_menu_muerte.call_deferred(menu)
+
+# Happy Hour (happy_hour.tscn instancia mundo.tscn) tiene su propia pantalla final y pide
+# el nombre para el ranking; el Game Over la taparía. Se revisa aquí, ya diferido, y no en
+# _ready, para no depender del orden en que se agregan o inician los nodos.
+func _agregar_menu_muerte(menu: Node) -> void:
+	var mundo = get_parent()
+	if mundo == null or mundo.has_node("HappyHour"):
+		menu.free()
+		return
+	mundo.add_child(menu)
 
 # R, el botón Reintentar o ambos en el mismo frame recargan la escena una sola vez.
 func reiniciar_partida() -> void:

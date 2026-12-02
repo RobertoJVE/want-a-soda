@@ -6,7 +6,8 @@ extends SceneTree
 # - Ruta táctica hacia el paquete (#1) y posición del paquete (#3), usando mundo.gd sin el
 #   resto de la escena (sin jugador ni mapa) y con obstáculos puestos a mano.
 # - Menú de muerte (MM): con mundo.tscn completo, al llegar la vida a 0 se ve el Game Over
-#   y no PanelDerrota; R reinicia una sola vez; SALIR vuelve al menú principal.
+#   y no PanelDerrota; R reinicia una sola vez; SALIR vuelve al menú principal. En Happy
+#   Hour (mundo con nodo HappyHour) no se crea, para no tapar su pantalla final.
 # - Bug #5: el bonus de 5 paquetes de cigarros no sube a Amado más allá de NIVEL_MAXIMO,
 #   pero el paquete se recoge igual (misión y diccionario EstadoMundo).
 #
@@ -61,6 +62,7 @@ func _run() -> void:
 		push_error("Se saltan las pruebas #1 y #3: mundo.gd no carga.")
 
 	if mundo_gd_ok:
+		await _probar_menu_muerte_happy_hour()
 		await _probar_cigarros_nivel_maximo()
 		await _probar_menu_muerte()
 
@@ -318,4 +320,48 @@ func _probar_cigarros_nivel_maximo() -> void:
 
 	paused = false
 	mundo.queue_free()
+	await process_frame
+
+# --- Menú de muerte y Happy Hour ---
+
+# happy_hour.tscn todavía no está en esta rama: se simula con un Node "HappyHour" dentro de
+# mundo.tscn, igual que en esa escena (hijo de Mundo, después de CheckpointController).
+func _probar_menu_muerte_happy_hour() -> void:
+	var escena = load(RUTA_MUNDO_TSCN)
+
+	# Como en happy_hour.tscn: el nodo ya está cuando la escena entra al árbol.
+	var mundo_a = escena.instantiate()
+	var happy_a := Node.new()
+	happy_a.name = "HappyHour"
+	mundo_a.add_child(happy_a)
+	root.add_child(mundo_a)
+	current_scene = mundo_a # mundo.gd busca enemigos en la escena actual
+	await process_frame
+	await process_frame
+	_assert("MM con nodo HappyHour no se crea el menú de muerte", not mundo_a.has_node("MenuMuerte"))
+	mundo_a.queue_free()
+	await process_frame
+
+	# El nodo llega después del _ready de CheckpointController (mismo frame): la revisión
+	# diferida igual lo ve.
+	var mundo_b = escena.instantiate()
+	root.add_child(mundo_b)
+	current_scene = mundo_b # mundo.gd busca enemigos en la escena actual
+	var happy_b := Node.new()
+	happy_b.name = "HappyHour"
+	mundo_b.add_child(happy_b)
+	await process_frame
+	await process_frame
+	_assert("MM HappyHour agregado tras _ready tampoco crea el menú", not mundo_b.has_node("MenuMuerte"))
+	mundo_b.queue_free()
+	await process_frame
+
+	# Sin HappyHour (partida normal) sí se crea.
+	var mundo_c = escena.instantiate()
+	root.add_child(mundo_c)
+	current_scene = mundo_c # mundo.gd busca enemigos en la escena actual
+	await process_frame
+	await process_frame
+	_assert("MM sin nodo HappyHour sí se crea el menú de muerte", mundo_c.has_node("MenuMuerte"))
+	mundo_c.queue_free()
 	await process_frame
