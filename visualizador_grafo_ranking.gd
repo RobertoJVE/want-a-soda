@@ -2,16 +2,18 @@ extends CanvasLayer
 
 # ============================================================================
 # VISUALIZADOR EN VIVO DE RANKING (QUICKSORT O(n log n) + BÚSQUEDA BINARIA O(log n))
-# Tecla R: Ranking en vivo
+# Tecla K: Ranking en vivo
 # ============================================================================
 
-const RUTA_RANKING := "user://ranking_amado.json"
+const RUTAS_RANKING := {"normal": "user://ranking_normal.json", "happy_hour": "user://ranking_happy_hour.json"}
+var _bajas_vistas: Dictionary = {}
 
 # --- ESTADO DE PARTIDA Y RANKING ---
 var tiempo_partida: float = 0.0
 var enemigos_eliminados: int = 0
 var partida_registrada: bool = false
 var ranking_datos: Array[Dictionary] = []
+var _pausa_previa := false
 
 # --- NODOS DE INTERFAZ ---
 var panel_ranking: PanelContainer
@@ -20,13 +22,16 @@ var input_busqueda: LineEdit
 var lbl_resultado_busqueda: Label
 
 func _ready() -> void:
-	layer = 20
+	if not _es_modo_normal():
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	layer = 110
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_cargar_ranking()
 	_construir_ui()
 	_conectar_enemigos_existentes()
 	get_tree().node_added.connect(_on_node_added)
-	call_deferred("_agregar_etiqueta_atajos_hud")
+	_agregar_etiqueta_atajos_hud()
 
 func _process(delta: float) -> void:
 	if not is_inside_tree():
@@ -37,31 +42,45 @@ func _process(delta: float) -> void:
 		var derrotado: bool = bool(jugador.get("derrotado")) if "derrotado" in jugador else false
 		if not derrotado and not get_tree().paused:
 			tiempo_partida += maxf(delta, 0.0)
-		elif derrotado and not partida_registrada:
-			partida_registrada = true
-			_registrar_partida_actual()
-			panel_ranking.visible = true
-			_actualizar_vista_ranking()
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey):
-		return
-	var key_event := event as InputEventKey
-	if not key_event.pressed or key_event.echo:
-		return
 
-	var foco := get_viewport().gui_get_focus_owner()
-	if foco is LineEdit:
-		if key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER:
-			_ejecutar_busqueda_ranking()
-			get_viewport().set_input_as_handled()
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-
-	if key_event.keycode == KEY_R:
-		panel_ranking.visible = not panel_ranking.visible
+	if event.keycode == KEY_K and not (event.shift_pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
 		if panel_ranking.visible:
-			_actualizar_vista_ranking()
+			_cerrar()
+		elif get_viewport().gui_get_focus_owner() is LineEdit:
+			return
+		else:
+			_abrir()
 		get_viewport().set_input_as_handled()
+	elif panel_ranking.visible and event.keycode == KEY_F3:
+		get_viewport().set_input_as_handled()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	# El campo de búsqueda recibe las letras antes de bloquear el atajo de pausa.
+	if panel_ranking.visible and event is InputEventKey and event.keycode == KEY_P:
+		get_viewport().set_input_as_handled()
+
+func _abrir() -> void:
+	var mundo := get_parent()
+	for ruta in ["MenuNivel", "HUD/PanelArboles", "HUD/PanelDerrota"]:
+		var panel = mundo.get_node_or_null(ruta)
+		if panel != null and panel.visible:
+			return
+	if partida_registrada:
+		return
+	_pausa_previa = get_tree().paused
+	get_tree().paused = true
+	panel_ranking.show()
+	_actualizar_vista_ranking()
+
+func _cerrar(restaurar_pausa: bool = true) -> void:
+	input_busqueda.release_focus()
+	panel_ranking.hide()
+	if restaurar_pausa:
+		get_tree().paused = _pausa_previa
 
 # ============================================================================
 # ORDENAMIENTO QUICKSORT O(n log n) Y BÚSQUEDA BINARIA O(log n)
@@ -105,56 +124,52 @@ func busqueda_binaria_puntaje(lista_ordenada_desc: Array[Dictionary], objetivo: 
 			derecha = medio - 1
 	return -1
 
-func _calcular_puntaje_actual() -> int:
+func _fila_actual(nombre: String) -> Dictionary:
 	var nivel_actual: int = 1
 	var jugador := get_tree().get_first_node_in_group("jugador")
 	if jugador != null and is_instance_valid(jugador) and "nivel_actual" in jugador:
 		nivel_actual = int(jugador.get("nivel_actual"))
-	return int(tiempo_partida * 10.0) + (enemigos_eliminados * 25) + (nivel_actual * 100)
-
-func _registrar_partida_actual() -> void:
-	var nivel_actual: int = 1
-	var jugador := get_tree().get_first_node_in_group("jugador")
-	if jugador != null and is_instance_valid(jugador) and "nivel_actual" in jugador:
-		nivel_actual = int(jugador.get("nivel_actual"))
-
-	ranking_datos.append({
-		"nombre": "Amado (Partida Actual)",
-		"puntaje": _calcular_puntaje_actual(),
+	return {
+		"nombre": nombre,
+		"puntaje": int(tiempo_partida * 10.0) + enemigos_eliminados * 25 + nivel_actual * 100,
 		"tiempo_s": int(tiempo_partida),
 		"bajas": enemigos_eliminados,
-		"nivel": nivel_actual
-	})
-	ranking_datos = quicksort_ranking(ranking_datos)
-	_guardar_ranking()
+		"nivel": nivel_actual,
+	}
+
+func _es_modo_normal() -> bool:
+	return get_parent().scene_file_path == "res://mundo.tscn"
+
+func registrar_partida_normal() -> void:
+	if partida_registrada or not _es_modo_normal():
+		return
+	partida_registrada = true
+	if panel_ranking.visible:
+		_cerrar(false)
+	registrar_puntaje("normal", _fila_actual("Amado"))
 
 func _actualizar_vista_ranking() -> void:
 	var lista_completa: Array[Dictionary] = ranking_datos.duplicate()
 	if not partida_registrada:
-		lista_completa.append({
-			"nombre": "Amado (En Curso)",
-			"puntaje": _calcular_puntaje_actual(),
-			"tiempo_s": int(tiempo_partida),
-			"bajas": enemigos_eliminados,
-			"nivel": 1
-		})
+		lista_completa.append(_fila_actual("Amado (En Curso)"))
 	var ordenada: Array[Dictionary] = quicksort_ranking(lista_completa)
 	var lineas: Array[String] = [
-		"POS  | JUGADOR                  | PUNTAJE | TIEMPO  | BAJAS",
-		"--------------------------------------------------------------"
+		"POS  | JUGADOR                  | PUNTAJE | TIEMPO  | BAJAS | NIVEL",
+		"----------------------------------------------------------------------"
 	]
 	var limite: int = mini(6, ordenada.size())
 	for i in range(limite):
 		var r: Dictionary = ordenada[i]
 		var mins: int = int(r["tiempo_s"]) / 60
 		var segs: int = int(r["tiempo_s"]) % 60
-		lineas.append("#%-3d | %-24s | %-7d | %02d:%02d   | %d" % [
+		lineas.append("#%-3d | %-24s | %-7d | %02d:%02d   | %5d | %d" % [
 			i + 1,
 			str(r["nombre"]).substr(0, 24),
 			int(r["puntaje"]),
 			mins,
 			segs,
-			int(r["bajas"])
+			int(r["bajas"]),
+			int(r.get("nivel", 1))
 		])
 	lbl_tabla_ranking.text = "\n".join(lineas)
 
@@ -166,13 +181,7 @@ func _ejecutar_busqueda_ranking() -> void:
 
 	var lista_completa: Array[Dictionary] = ranking_datos.duplicate()
 	if not partida_registrada:
-		lista_completa.append({
-			"nombre": "Amado (En Curso)",
-			"puntaje": _calcular_puntaje_actual(),
-			"tiempo_s": int(tiempo_partida),
-			"bajas": enemigos_eliminados,
-			"nivel": 1
-		})
+		lista_completa.append(_fila_actual("Amado (En Curso)"))
 	var ordenada: Array[Dictionary] = quicksort_ranking(lista_completa)
 
 	if consulta.is_valid_int():
@@ -201,31 +210,46 @@ func _ejecutar_busqueda_ranking() -> void:
 # ============================================================================
 
 func _cargar_ranking() -> void:
-	if FileAccess.file_exists(RUTA_RANKING):
-		var file := FileAccess.open(RUTA_RANKING, FileAccess.READ)
-		if file != null:
-			var parsed = JSON.parse_string(file.get_as_text())
-			if parsed is Array:
-				ranking_datos.clear()
-				for item in parsed:
-					if item is Dictionary:
-						ranking_datos.append(item)
-				if not ranking_datos.is_empty():
-					return
+	ranking_datos = _leer_tabla("normal")
 
-	ranking_datos = [
-		{"nombre": "Roberto Villacorta", "puntaje": 3450, "tiempo_s": 285, "bajas": 42, "nivel": 9},
-		{"nombre": "Carlos Mario", "puntaje": 2900, "tiempo_s": 240, "bajas": 35, "nivel": 8},
-		{"nombre": "Guillermo Córdova", "puntaje": 2150, "tiempo_s": 180, "bajas": 26, "nivel": 6},
-		{"nombre": "René Serrano", "puntaje": 1600, "tiempo_s": 135, "bajas": 19, "nivel": 5},
-		{"nombre": "Javier Guzmán", "puntaje": 1150, "tiempo_s": 95, "bajas": 14, "nivel": 4}
-	]
-	_guardar_ranking()
+func _leer_tabla(modo: String) -> Array[Dictionary]:
+	var datos: Array[Dictionary] = []
+	var archivo := FileAccess.open(RUTAS_RANKING[modo], FileAccess.READ)
+	if archivo == null:
+		return datos
+	var filas = JSON.parse_string(archivo.get_as_text())
+	if filas is Array:
+		for fila in filas:
+			if fila is Dictionary and _fila_valida(fila):
+				datos.append(fila)
+	return quicksort_ranking(datos)
 
-func _guardar_ranking() -> void:
-	var file := FileAccess.open(RUTA_RANKING, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(ranking_datos))
+func _fila_valida(fila: Dictionary) -> bool:
+	var nombre = fila.get("nombre")
+	if not nombre is String or nombre.strip_edges().is_empty() or nombre.length() > 64:
+		return false
+	for clave in ["puntaje", "tiempo_s", "bajas", "nivel"]:
+		var valor = fila.get(clave)
+		if not (valor is int or valor is float) or not is_finite(float(valor)) or valor < 0 or valor > 2147483647 or valor != floorf(valor):
+			return false
+	return true
+
+func registrar_puntaje(modo: String, fila: Dictionary) -> bool:
+	if not RUTAS_RANKING.has(modo) or not _fila_valida(fila):
+		return false
+	var tabla := _leer_tabla(modo)
+	tabla.append(fila.duplicate(true))
+	tabla = quicksort_ranking(tabla)
+	if modo == "normal":
+		ranking_datos = tabla
+		if panel_ranking.visible:
+			_actualizar_vista_ranking()
+	var archivo := FileAccess.open(RUTAS_RANKING[modo], FileAccess.WRITE)
+	if archivo == null:
+		push_warning("No se pudo guardar el ranking %s" % modo)
+		return false
+	archivo.store_string(JSON.stringify(tabla))
+	return archivo.get_error() == OK
 
 func _conectar_enemigos_existentes() -> void:
 	for nodo in get_tree().get_nodes_in_group("enemigo"):
@@ -239,7 +263,10 @@ func _registrar_enemigo(nodo: Node) -> void:
 	if nodo.has_signal("muerte_real") and not nodo.muerte_real.is_connected(_on_enemigo_muerto):
 		nodo.muerte_real.connect(_on_enemigo_muerto)
 
-func _on_enemigo_muerto(_id: int) -> void:
+func _on_enemigo_muerto(id: int) -> void:
+	if partida_registrada or _bajas_vistas.has(id):
+		return
+	_bajas_vistas[id] = true
 	enemigos_eliminados += 1
 	if panel_ranking.visible:
 		_actualizar_vista_ranking()
@@ -249,14 +276,12 @@ func _on_enemigo_muerto(_id: int) -> void:
 # ============================================================================
 
 func _agregar_etiqueta_atajos_hud() -> void:
-	if get_tree().current_scene == null:
-		return
-	var hud := get_tree().current_scene.get_node_or_null("HUD")
+	var hud := get_parent().get_node_or_null("HUD")
 	if hud == null:
 		return
 	var lbl := Label.new()
 	lbl.name = "AtajosEstructuras"
-	lbl.text = "R ranking (Ordenamiento/Búsqueda)"
+	lbl.text = "K ranking (Ordenamiento/Búsqueda)"
 	var texto_oleada := hud.get_node_or_null("TextoOleada") as Control
 	if texto_oleada != null:
 		lbl.position = Vector2(texto_oleada.position.x, texto_oleada.position.y + 28.0)
@@ -286,7 +311,7 @@ func _construir_ui() -> void:
 	panel_ranking.add_child(vbox_r)
 
 	var titulo_r := Label.new()
-	titulo_r.text = "RANKING DE VIGILANTES — QUICKSORT O(n log n) Y BÚSQUEDA BINARIA O(log n) [Tecla R]"
+	titulo_r.text = "RANKING DE VIGILANTES — QUICKSORT O(n log n) Y BÚSQUEDA BINARIA O(log n) [Tecla K]"
 	titulo_r.add_theme_color_override("font_color", Color(0.45, 0.88, 1.0))
 	vbox_r.add_child(titulo_r)
 
@@ -299,6 +324,7 @@ func _construir_ui() -> void:
 	vbox_r.add_child(hbox_busq)
 
 	input_busqueda = LineEdit.new()
+	input_busqueda.text_submitted.connect(func(_consulta: String): _ejecutar_busqueda_ranking())
 	input_busqueda.placeholder_text = "Buscar puntaje (ej. 2900 o 9999) o nombre..."
 	input_busqueda.custom_minimum_size = Vector2(430, 32)
 	hbox_busq.add_child(input_busqueda)

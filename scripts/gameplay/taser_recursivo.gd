@@ -16,7 +16,7 @@ var ultimo_motivo_corte: String = "sin_descarga"
 func _on_timer_timeout() -> void:
 	disparar()
 
-func disparar() -> Array[Node]:
+func disparar(atenuacion: float = 1.0) -> Array[Node]:
 	var jugador = get_tree().get_first_node_in_group("jugador")
 	if jugador == null:
 		ultimo_resultado = []
@@ -26,9 +26,9 @@ func disparar() -> Array[Node]:
 		return ultimo_resultado
 	var candidatos: Array[Node] = []
 	for nodo in get_tree().get_nodes_in_group("enemigo"):
-		if is_instance_valid(nodo) and nodo.has_method("recibir_dano"):
+		if is_instance_valid(nodo) and not nodo.is_queued_for_deletion() and nodo.has_method("recibir_dano"):
 			candidatos.append(nodo)
-	ultimo_resultado = ejecutar_cadena(jugador.global_position, candidatos)
+	ultimo_resultado = ejecutar_cadena(jugador.global_position, candidatos, atenuacion)
 	_dibujar_cadena(jugador.global_position, ultimo_resultado)
 	_actualizar_hud("TASER — %d/%d | prof. %d | fin: %s" % [
 		ultimo_resultado.size(), clampi(max_targets, 0, MAX_TARGETS),
@@ -36,7 +36,7 @@ func disparar() -> Array[Node]:
 	])
 	return ultimo_resultado
 
-func ejecutar_cadena(origen: Vector2, candidatos: Array[Node]) -> Array[Node]:
+func ejecutar_cadena(origen: Vector2, candidatos: Array[Node], atenuacion: float = 1.0) -> Array[Node]:
 	_reiniciar_analisis()
 	var visitados: Dictionary = {}
 	var resultado: Array[Node] = []
@@ -50,7 +50,8 @@ func ejecutar_cadena(origen: Vector2, candidatos: Array[Node]) -> Array[Node]:
 		visitados,
 		clampi(max_targets, 0, MAX_TARGETS),
 		resultado,
-		1
+		1,
+		atenuacion
 	)
 	return resultado
 
@@ -71,7 +72,8 @@ func _encadenar_recursivo(
 	visitados: Dictionary,
 	restantes: int,
 	resultado: Array[Node],
-	profundidad: int
+	profundidad: int,
+	atenuacion: float
 ) -> void:
 	if restantes <= 0:
 		ultimo_motivo_corte = "limite"
@@ -90,14 +92,14 @@ func _encadenar_recursivo(
 	profundidad_real = profundidad
 	ultimo_objetivo_profundo_id = id
 	var posicion_actual: Vector2 = actual.global_position
-	actual.recibir_dano(dano)
+	actual.recibir_dano(maxi(1, roundi(dano * pow(atenuacion, profundidad - 1))))
 	resultado.append(actual)
 	# Paso recursivo: buscar el vecino no visitado y resolver el resto.
 	var siguiente := _buscar_mas_cercano(posicion_actual, candidatos, visitados)
 	if siguiente != null and posicion_actual.distance_to(siguiente.global_position) > alcance_salto:
 		ultimo_motivo_corte = "fuera_de_alcance"
 		return
-	_encadenar_recursivo(siguiente, candidatos, visitados, restantes - 1, resultado, profundidad + 1)
+	_encadenar_recursivo(siguiente, candidatos, visitados, restantes - 1, resultado, profundidad + 1, atenuacion)
 
 func _buscar_mas_cercano(
 	origen: Vector2,
