@@ -70,13 +70,15 @@ func _run() -> void:
 	_assert("al reanudar vuelve el volumen", is_equal_approx(musica._reproductor.volume_db, musica.VOLUMEN_DB))
 
 	# N silencia y vuelve a activar.
-	var bus := AudioServer.get_bus_index("Master")
+	var bus := AudioServer.get_bus_index("Musica")
 	_tecla(KEY_N)
 	await process_frame
 	_assert("N silencia la música", musica.silenciada and AudioServer.is_bus_mute(bus))
 	_tecla(KEY_N)
 	await process_frame
 	_assert("N la vuelve a activar", not musica.silenciada and not AudioServer.is_bus_mute(bus))
+	_assert("la música va por su propio bus", bus >= 0 and musica._reproductor.bus == "Musica")
+	_assert("silenciar la música no apaga el volumen general", not AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")))
 
 	# Happy Hour (si la escena existe en esta rama): misma canción a x1.25.
 	if ResourceLoader.exists("res://happy_hour.tscn"):
