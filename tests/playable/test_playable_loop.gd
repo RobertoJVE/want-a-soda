@@ -11,8 +11,34 @@ class FakeEnemy extends Node2D:
 var _passed := 0
 var _failed := 0
 
+# Si un error de script corta _run() antes de llegar a quit(), Godot seguiría corriendo
+# el juego para siempre. Este temporizador cierra el runner con código 1 pasado ese tiempo.
+const TIMEOUT_SEGUNDOS := 60.0
+
 func _init() -> void:
+	create_timer(TIMEOUT_SEGUNDOS, true).timeout.connect(_abortar_por_timeout)
 	call_deferred("_run")
+
+func _abortar_por_timeout() -> void:
+	push_error("FAIL: el runner no terminó en %d s (¿error de script en _run?)" % int(TIMEOUT_SEGUNDOS))
+	print("Total: %d | PASAN: %d | FALLAN: %d (+ timeout)" % [_passed + _failed + 1, _passed, _failed + 1])
+	quit(1)
+
+# Desde que MapaHorizontal instancia tramo_a.tscn–tramo_d.tscn, el fondo de cada tramo es
+# un Sprite2D con otro nombre (ColoniaA…ColoniaD) dentro de la escena instanciada. Solo se
+# llama "Fondo" si la escena no existe. Se busca el Sprite2D cuya textura es colonia_*.png.
+func _fondo_de_tramo(tramo: Node) -> Sprite2D:
+	if tramo == null:
+		return null
+	for sprite in tramo.find_children("*", "Sprite2D", true, false):
+		if sprite.texture != null and sprite.texture.resource_path.get_file().begins_with("colonia_"):
+			return sprite
+	return null
+
+# Tamaño en pantalla del fondo: textura × escala acumulada (la escena del tramo se escala
+# para ocupar ANCHO × ALTO, el sprite queda con escala 1).
+func _tamano_en_tramo(fondo: Sprite2D, tramo: Node2D) -> Vector2:
+	return fondo.texture.get_size() * (fondo.global_scale / tramo.global_scale)
 
 func _run() -> void:
 	print("=== PLAYABLE: DERROTA Y CONTROLES ===")
@@ -31,11 +57,15 @@ func _run() -> void:
 	_assert("tramos cambian al cruzar horizontalmente", mapa._tramos.has(2) and not mapa._tramos.has(-1))
 	jugador.global_position.x += mapa.ANCHO
 	mapa._actualizar_tramos()
-	var fondo_c = mapa._tramos[2].get_node("Fondo")
-	var fondo_d = mapa._tramos[3].get_node("Fondo")
-	_assert("tercer y cuarto panel aparecen en orden", fondo_c.texture.resource_path.ends_with("colonia_c.png") and fondo_d.texture.resource_path.ends_with("colonia_d.png"))
-	_assert("panel D usa la ilustración reemplazada", fondo_d.texture.get_size() == Vector2(1024, 572))
-	_assert("paneles de tamaño distinto cubren el mismo tramo", (fondo_c.texture.get_size() * fondo_c.scale).is_equal_approx(Vector2(mapa.ANCHO, mapa.ALTO)) and (fondo_d.texture.get_size() * fondo_d.scale).is_equal_approx(Vector2(mapa.ANCHO, mapa.ALTO)))
+	var fondo_c := _fondo_de_tramo(mapa._tramos.get(2))
+	var fondo_d := _fondo_de_tramo(mapa._tramos.get(3))
+	var hay_fondos := fondo_c != null and fondo_d != null
+	_assert("tercer y cuarto tramo tienen fondo", hay_fondos)
+	_assert("tercer y cuarto panel aparecen en orden", hay_fondos and fondo_c.texture.resource_path.ends_with("colonia_c.png") and fondo_d.texture.resource_path.ends_with("colonia_d.png"))
+	_assert("panel D usa la ilustración reemplazada", hay_fondos and fondo_d.texture.get_size() == Vector2(1024, 572))
+	_assert("paneles de tamaño distinto cubren el mismo tramo", hay_fondos
+		and _tamano_en_tramo(fondo_c, mapa._tramos[2]).is_equal_approx(Vector2(mapa.ANCHO, mapa.ALTO))
+		and _tamano_en_tramo(fondo_d, mapa._tramos[3]).is_equal_approx(Vector2(mapa.ANCHO, mapa.ALTO)))
 	jugador.global_position.x -= mapa.ANCHO * 2.0
 	mapa._actualizar_tramos()
 	var muestra_enemigo = EnemyScene.instantiate()
