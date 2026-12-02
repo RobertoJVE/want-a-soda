@@ -31,6 +31,7 @@ Versión verificada: **Godot 4.7.2 stable**, renderer GL Compatibility.
 | **K** | Abrir / cerrar el ranking (QuickSort y búsqueda binaria). Pausa el juego. No se abre sobre el menú de nivel, el panel F3 ni el Game Over. |
 | **Esc** | Abrir / cerrar el **menú de pausa**: continuar, reiniciar y salir al menú principal (los dos piden confirmación), volumen de música y general, pantalla completa y la guía de controles. Pausa todo, también el reloj de Happy Hour. No se abre sobre el menú de nivel, el Game Over, la victoria, el panel F3 ni el ranking. |
 | **I** | Abrir / cerrar el **inventario**: escopeta, armas (N/5) y pasivos (N/5) que Amado tiene en ese momento, con ícono y nivel. Pausa el juego; I o Esc lo cierran. |
+| **B** | Atajo de demostración: activa la fase del jefe en partida normal, durante el juego y sin menús abiertos. |
 | **N** | Silenciar / activar la música (solo la música; el volumen general no cambia). |
 | **F11** | Pantalla completa / ventana. El juego arranca en pantalla completa y recuerda la elección. |
 
@@ -45,7 +46,7 @@ Versión verificada: **Godot 4.7.2 stable**, renderer GL Compatibility.
 - **Ruta táctica y paquetes de cigarros:** una línea guía amarilla calculada con **BFS** traza la ruta más corta hacia el siguiente paquete de cigarros rodeando los vehículos de la calle y a los enemigos. Si los enemigos encierran el objetivo, **DFS** activa la alerta `CAMINO BLOQUEADO, ELIMINA BOLITOS`. Cada **5 paquetes** Amado sube un nivel (sin pasar del nivel máximo, 20).
 - **XP y mejoras:** los enemigos derrotados sueltan centavos (1 XP cada uno). Al subir de nivel se abre el menú de nivel con **3 opciones al azar** de un catálogo de 17: 6 armas nuevas (máximo 5 equipadas, nivel máximo 8), 9 pasivos (máximo 5, nivel máximo 5) y 2 mejoras de escopeta. El XP sobrante se conserva y una ganancia puede subir varios niveles; cada nivel deja una elección pendiente.
 - **Deshacer (LIFO):** en el menú de nivel, **Deshacer mejora anterior** restaura el último build y lo avisa en pantalla (`Undo LIFO: build anterior restaurado` o `Undo: historial vacío (sin cambios)`). No devuelve XP ni niveles.
-- **Taser recursivo:** es un arma que se obtiene en el menú de nivel. Ya equipado, se dispara solo y salta de enemigo en enemigo de forma recursiva (`2 + nivel` objetivos, máximo 8).
+- **Taser recursivo:** es un arma que se obtiene en el menú de nivel. Ya equipado, se dispara solo y salta de enemigo en enemigo de forma recursiva (`2 + nivel` objetivos, máximo 8). La animación eléctrica recorre cada salto y un anillo marca al último objetivo.
 - **Oleadas:** la cola FIFO programa las primeras oleadas (W01–W05) y después genera oleadas continuas. El tope de enemigos activos empieza en 20 y sube 10 por minuto, hasta 70.
 - **Misiones:** el árbol de misiones avanza con bajas, centavos, mejoras y cajas de cigarros reales; completar una misión cura vida (la gaseosa).
 
@@ -68,7 +69,9 @@ En pantalla se ven la barra de XP, el nivel, la vida, la oleada, la línea de co
 
 ## Jefes y victoria
 
-> **Pendiente:** esta sección la completa Guillermo cuando se integren los jefes y la pantalla de victoria.
+En partida normal, al minuto **5:00** se detienen las oleadas y aparece **Carlos Mario Vampiro**, con su propia barra de vida y un ataque de cerveza parabólica. El atajo **B** inicia la misma fase para la demostración. Happy Hour tiene su propio final y no activa al jefe.
+
+Al derrotarlo aparece **GANASTE**, se registra el puntaje en el ranking normal y puedes **reiniciar (R)**, volver al **menú principal** o **salir** del juego.
 
 ## Pruebas reproducibles
 
@@ -82,7 +85,7 @@ godot --headless --editor --path . --quit
 godot --headless --path . --script <runner>
 ```
 
-Runners (todos deben terminar con código 0):
+Ejecuta los runners uno por uno. Todos deben terminar con código 0.
 
 | Carpeta | Runners |
 |---|---|
@@ -90,8 +93,10 @@ Runners (todos deben terminar con código 0):
 | `tests/checkpoint2` | `test_runner_checkpoint2.gd`, `test_xp_menu.gd`, `test_wave_schedule.gd` |
 | `tests/checkpoint3` | `test_runner_checkpoint3.gd` |
 | `tests/trees` | `test_runner_trees.gd` |
-| `tests/playable` | `test_playable_loop.gd`, `test_contact_passthrough.gd`, `test_enemy_drift.gd`, `test_stage2.gd`, `test_demo_ranking_taser.gd` |
-| `tests/happy_hour` | `test_happy_hour_racha_taser.gd` |
+| `tests/playable` | `test_playable_loop.gd`, `test_contact_passthrough.gd`, `test_enemy_drift.gd`, `test_stage2.gd`, `test_demo_ranking_taser.gd`, `test_boss_delivery.gd`, `test_projectile_scene_exit.gd` |
+| `tests/happy_hour` | `test_happy_hour_racha_taser.gd`, `test_ranking_happy_hour.gd` |
+| `tests/audio` | `test_musica.gd` |
+| `tests/ui` | `test_menu_pausa.gd`, `test_inventario.gd` |
 | `tests/qa` | `test_runner_qa.gd` |
 
 Por ejemplo: `godot --headless --path . --script tests/qa/test_runner_qa.gd`. Resultados previos de Checkpoint 2: [evidencia de ejecución](docs/evidence/checkpoint2_validation_2026-10-11.md).
