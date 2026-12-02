@@ -9,6 +9,9 @@ extends SceneTree
 #   pero el paquete se recoge igual (misión y diccionario EstadoMundo).
 # - Bug #2: el mensaje de "Deshacer mejora anterior" sale en un aviso temporal visible
 #   (antes iba a HUD/PanelCheckpoint/TextoBuild, que está oculto) y nunca tapa el Game Over.
+# - Game Over de la integración (GO): HUD/PanelDerrota con menu_muerte.gd. R reinicia una
+#   sola vez al morir, F3 no abre el panel de árboles encima y SALIR vuelve al menú
+#   principal sin pausa.
 #
 # Los scripts se cargan con load() y no con preload(): si mundo.gd no compila, preload
 # rompería todo el runner antes de empezar; así la prueba de integridad lo reporta.
@@ -63,6 +66,7 @@ func _run() -> void:
 	if mundo_gd_ok:
 		await _probar_cigarros_nivel_maximo()
 		await _probar_aviso_deshacer()
+		await _probar_game_over_integracion()
 
 	print("QA: %d PASAN, %d FALLAN" % [_pasan, _fallos.size()])
 	quit(0 if _fallos.is_empty() else 1)
@@ -298,3 +302,51 @@ func _probar_aviso_deshacer() -> void:
 	paused = false
 	mundo.queue_free()
 	await process_frame
+
+# --- Game Over de la integración (HUD/PanelDerrota con scripts/ui/menu_muerte.gd) ---
+
+var _cambios_de_escena := 0
+
+func _contar_cambio_de_escena() -> void:
+	_cambios_de_escena += 1
+
+func _tecla(codigo: Key) -> InputEventKey:
+	var evento := InputEventKey.new()
+	evento.keycode = codigo
+	evento.pressed = true
+	return evento
+
+# Las teclas se mandan con root.push_input: recorren la cadena real de input (_input,
+# GUI, _unhandled_input), igual que en el juego.
+func _probar_game_over_integracion() -> void:
+	var mundo = await _cargar_mundo_completo()
+	var panel = mundo.get_node("HUD/PanelDerrota")
+	mundo.get_node("Jugador(Amado Neftali)").recibir_dano(1000)
+	await process_frame
+	_assert("GO al morir se ve el Game Over y el juego queda en pausa", panel.visible and paused)
+
+	root.push_input(_tecla(KEY_F3))
+	await process_frame
+	_assert("GO F3 no abre el panel de árboles con el Game Over", not mundo.get_node("HUD/PanelArboles").visible)
+
+	# Dos R en el mismo frame: la escena se recarga una sola vez.
+	_cambios_de_escena = 0
+	scene_changed.connect(_contar_cambio_de_escena)
+	root.push_input(_tecla(KEY_R))
+	root.push_input(_tecla(KEY_R))
+	for i in range(6):
+		await process_frame
+	scene_changed.disconnect(_contar_cambio_de_escena)
+	_assert("GO R reinicia una sola vez al morir (%d cambios de escena)" % _cambios_de_escena,
+		_cambios_de_escena == 1 and current_scene != null and current_scene != mundo and not paused)
+
+	# SALIR: se espera la animación de entrada (habilita el botón) y la transición pixelada.
+	var nuevo = current_scene
+	await process_frame
+	nuevo.get_node("Jugador(Amado Neftali)").recibir_dano(1000)
+	var panel_nuevo = nuevo.get_node("HUD/PanelDerrota")
+	await create_timer(1.5, true).timeout
+	panel_nuevo._boton_salir.pressed.emit()
+	await create_timer(0.8, true).timeout
+	_assert("GO SALIR lleva al menú principal sin pausa", current_scene != null
+		and current_scene.scene_file_path == "res://menu_principal.tscn" and not paused)
