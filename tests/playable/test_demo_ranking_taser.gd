@@ -6,6 +6,7 @@ var _pasan := 0
 var _fallan := 0
 
 func _init() -> void:
+	preload("res://tests/datos_prueba.gd").aislar()
 	create_timer(15.0, true).timeout.connect(func():
 		push_error("La prueba de la demo no terminó.")
 		quit(1))

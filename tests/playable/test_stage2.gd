@@ -22,6 +22,7 @@ var pasaron := 0
 var fallaron := 0
 
 func _initialize() -> void:
+	preload("res://tests/datos_prueba.gd").aislar()
 	create_timer(60.0, true).timeout.connect(func():
 		push_error("FAIL: timeout Stage 2")
 		quit(1)

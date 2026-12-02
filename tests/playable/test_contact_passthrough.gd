@@ -9,6 +9,7 @@ var _passed := 0
 var _failed := 0
 
 func _init() -> void:
+	preload("res://tests/datos_prueba.gd").aislar()
 	call_deferred("_run")
 
 func _run() -> void:

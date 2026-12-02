@@ -16,6 +16,7 @@ var _failed := 0
 const TIMEOUT_SEGUNDOS := 60.0
 
 func _init() -> void:
+	preload("res://tests/datos_prueba.gd").aislar()
 	create_timer(TIMEOUT_SEGUNDOS, true).timeout.connect(_abortar_por_timeout)
 	call_deferred("_run")
 

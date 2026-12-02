@@ -30,6 +30,7 @@ var _fallos: Array[String] = []
 var _pasan := 0
 
 func _init() -> void:
+	preload("res://tests/datos_prueba.gd").aislar()
 	create_timer(TIMEOUT_SEGUNDOS, true).timeout.connect(func():
 		push_error("FAIL: el runner de QA no terminó en %d s" % int(TIMEOUT_SEGUNDOS))
 		quit(1))
