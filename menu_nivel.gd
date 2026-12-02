@@ -54,14 +54,14 @@ const CATALOGO_MEJORAS: Array[Dictionary] = [
 		"id": "escopeta_dano",
 		"tipo": "escopeta",
 		"nombre": "Cartuchos Reforzados",
-		"desc": "Escopeta base: +6 de daño por disparo.",
+		"desc": "Escopeta base: +5 de daño por disparo.",
 		"icono": "icono_escopeta.png",
 	},
 	{
 		"id": "escopeta_recarga",
 		"tipo": "escopeta",
 		"nombre": "Raptor Fría",
-		"desc": "Escopeta base: reduce 15% el tiempo de recarga.",
+		"desc": "Escopeta base: −0.25 s de recarga, hasta 0.35 s.",
 		"icono": "icono_raptor.png",
 	},
 	# --- PASIVOS ---
@@ -121,6 +121,13 @@ const CATALOGO_MEJORAS: Array[Dictionary] = [
 		"desc": "+12% probabilidad de golpe crítico y +15% daño crítico.",
 		"icono": "icono_libreta.png",
 	},
+	{
+		"id": "cafe_cargado",
+		"tipo": "pasivo",
+		"nombre": "Café Cargado",
+		"desc": "+12% de cadencia y −8% de recarga de escopeta por nivel.",
+		"icono": "icono_raptor.png",
+	},
 ]
 
 var opciones_actuales: Array[Dictionary] = []
@@ -130,7 +137,7 @@ func _ready() -> void:
 	hide()
 
 func abrir_mejoras(jugador: Node = null) -> void:
-	_generar_opciones(jugador, true)
+	_generar_opciones(jugador, jugador == null or jugador.recarga_escopeta > 0.35)
 
 func abrir(permitir_recarga: bool = true) -> void:
 	var jugador := get_tree().get_first_node_in_group("jugador")

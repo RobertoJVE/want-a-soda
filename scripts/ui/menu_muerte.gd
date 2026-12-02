@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends ColorRect
 
 const ESCENA_MENU_PRINCIPAL := "res://menu_principal.tscn"
 
@@ -12,10 +12,8 @@ var _mat_pixel: ShaderMaterial
 var _fuente_retro: SystemFont
 
 var _ya_mostrado: bool = false
-var _jugador: Node = null
 
 func _ready() -> void:
-	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("menu_muerte")
 	visible = false
@@ -23,39 +21,11 @@ func _ready() -> void:
 	_crear_fuente_retro()
 	_construir_interfaz()
 	_crear_transicion_pixelada()
-	_vincular_jugador()
-
-func _input(event: InputEvent) -> void:
-	if not _ya_mostrado:
-		return
-	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
-		get_viewport().set_input_as_handled()
-
-func _process(_delta: float) -> void:
-	if _ya_mostrado:
-		return
-
-	if not is_instance_valid(_jugador):
-		_vincular_jugador()
-		return
-
-	for prop in ["vida", "vida_actual", "salud", "hp"]:
-		var valor = _jugador.get(prop)
-		if (valor is int or valor is float) and valor <= 0:
-			mostrar_game_over()
-			return
-
-func _vincular_jugador() -> void:
-	var grupo: Array[Node] = get_tree().get_nodes_in_group("jugador")
-	if grupo.size() > 0:
-		_jugador = grupo[0]
-	elif get_parent():
-		_jugador = get_parent().find_child("*Jugador*", true, false)
-
-	if is_instance_valid(_jugador):
-		for senal in ["murio", "died", "jugador_murio", "sin_vida"]:
-			if _jugador.has_signal(senal) and not _jugador.is_connected(senal, mostrar_game_over):
-				_jugador.connect(senal, mostrar_game_over)
+	self_modulate.a = 0.0
+	$Titulo.hide()
+	$Subtitulo.hide()
+	move_child($Reiniciar, -1)
+	$Reiniciar.text = "Reintentar (R)"
 
 func _crear_fuente_retro() -> void:
 	_fuente_retro = SystemFont.new()
@@ -70,8 +40,8 @@ func _crear_fuente_retro() -> void:
 
 func _construir_interfaz() -> void:
 	_raiz = Control.new()
-	_raiz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_raiz)
+	_raiz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var shader_rojo := Shader.new()
 	shader_rojo.code = """
@@ -98,9 +68,9 @@ void fragment() {
 	_mat_rojo.set_shader_parameter("intensidad", 0.0)
 
 	_fondo_rojo = ColorRect.new()
-	_fondo_rojo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fondo_rojo.material = _mat_rojo
 	_raiz.add_child(_fondo_rojo)
+	_fondo_rojo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_lbl_game_over = Label.new()
 	_lbl_game_over.text = "GAME OVER"
@@ -130,6 +100,8 @@ void fragment() {
 	caja_boton.anchor_top = 0.56
 	caja_boton.anchor_bottom = 0.72
 	_raiz.add_child(caja_boton)
+	caja_boton.anchor_top = 0.68
+	caja_boton.anchor_bottom = 0.84
 
 	_boton_salir = Button.new()
 	_boton_salir.text = "SALIR"
@@ -209,47 +181,12 @@ void fragment() {
 	_capa_pixel.visible = false
 	_raiz.add_child(_capa_pixel)
 
-func _ocultar_ui_derrota_anterior() -> void:
-	var escena: Node = get_tree().current_scene
-	if escena == null:
-		return
-
-	var pila: Array[Node] = [escena]
-	while pila.size() > 0:
-		var nodo: Node = pila.pop_back()
-		if nodo == self or is_ancestor_of(nodo):
-			continue
-
-		for hijo in nodo.get_children():
-			pila.append(hijo)
-
-		if not (nodo is CanvasItem):
-			continue
-
-		var nombre_bajo: String = nodo.name.to_lower()
-		if "derrota" in nombre_bajo:
-			nodo.visible = false
-			continue
-
-		var texto = nodo.get("text")
-		if texto is String:
-			var t: String = String(texto).to_lower()
-			if "derrotado" in t or "vigilante" in t or t.strip_edges() == "reintentar":
-				nodo.visible = false
-				var padre: Node = nodo.get_parent()
-				if padre is CanvasItem and padre.name != "HUD" and padre != escena:
-					padre.visible = false
-
 func mostrar_game_over() -> void:
 	if _ya_mostrado:
 		return
 	_ya_mostrado = true
 
-	_ocultar_ui_derrota_anterior()
-	call_deferred("_ocultar_ui_derrota_anterior")
-
 	visible = true
-	get_tree().paused = true
 
 	_lbl_game_over.pivot_offset = _lbl_game_over.size * 0.5
 	_lbl_game_over.scale = Vector2(1.18, 1.18)
