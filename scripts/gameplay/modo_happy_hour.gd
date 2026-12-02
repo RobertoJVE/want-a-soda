@@ -44,6 +44,8 @@ var terminado := false
 
 var _tiempo_desde_baja := 999.0
 var _vida_anterior := -1
+var _vida_barra := 0.0
+var _dano_por_senal := false
 var _cajas_vistas := 0
 var _puntaje_mostrado := 0.0
 var _oleada := 0
@@ -85,6 +87,7 @@ func _aplicar_reglas() -> void:
 		if timer_escopeta != null:
 			timer_escopeta.wait_time = _jugador.recarga_escopeta
 		_vida_anterior = _jugador.vida
+		_conectar_dano_jugador()
 		_equipar_taser_inicial()
 		if _jugador.has_signal("murio"):
 			_jugador.murio.connect(_on_jugador_murio)
@@ -92,8 +95,12 @@ func _aplicar_reglas() -> void:
 			_jugador.actualizar_hud_build()
 		if _mundo != null and "estado" in _mundo and _mundo.estado != null and _jugador.has_method("obtener_build"):
 			_mundo.estado.jugador["build"] = _jugador.obtener_build()
+	# El jugador recalcula taser.dano en cada disparo; el x2 va en un multiplicador
+	# propio del Taser que nadie más sobrescribe (en la partida normal vale 1.0).
 	var taser = _mundo.get_node_or_null("TaserRecursivo")
-	if taser != null and "dano" in taser:
+	if taser != null and "multiplicador_dano" in taser:
+		taser.multiplicador_dano = mult_dano_jugador
+	elif taser != null and "dano" in taser:
 		taser.dano = int(round(taser.dano * mult_dano_jugador))
 	if _generador != null:
 		# Las oleadas las programa Happy Hour: no esperamos a que mueran todos.
@@ -133,7 +140,8 @@ func _process(delta: float) -> void:
 	_tiempo_desde_baja += delta
 	if racha > 0 and _tiempo_desde_baja > VENTANA_COMBO_S:
 		racha = 0
-	_revisar_dano_recibido()
+	if not _dano_por_senal:
+		_revisar_dano_recibido()
 	_revisar_cajas()
 	if _generador != null and _generador.pendientes() == 0 \
 			and _generador.obtener_tiempo_s() >= segundos_entre_oleadas:
@@ -252,6 +260,23 @@ func _revisar_cajas() -> void:
 		if _jugador != null:
 			_texto_flotante(_jugador.global_position + Vector2(0, -60), "CAJA +%d" % puntos, Color(1.0, 0.4, 0.4))
 
+## La racha se reinicia en el momento exacto del daño, no al final del frame:
+## la barra de vida del jugador cambia dentro de recibir_dano(), así que su señal
+## llega antes de cualquier baja o moneda que ocurra después en el mismo frame.
+func _conectar_dano_jugador() -> void:
+	var barra = _jugador.get_node_or_null("BarraVida")
+	if barra == null or not barra.has_signal("value_changed"):
+		return
+	_vida_barra = barra.value
+	barra.value_changed.connect(_on_barra_vida_cambiada)
+	_dano_por_senal = true
+
+func _on_barra_vida_cambiada(nueva_vida: float) -> void:
+	if nueva_vida < _vida_barra and not terminado:
+		racha = 0
+	_vida_barra = nueva_vida
+
+## Respaldo si el jugador no tuviera barra de vida: revisa la vida cada frame.
 func _revisar_dano_recibido() -> void:
 	if _jugador == null:
 		return
