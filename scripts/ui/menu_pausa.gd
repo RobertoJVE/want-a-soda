@@ -21,7 +21,9 @@ const CONTROLES := [
 	["P", "Pausa rápida"],
 	["R", "Reiniciar la partida"],
 	["F3", "Panel de árboles (misiones)"],
+	["I", "Inventario: armas y pasivos que tienes"],
 	["K", "Ranking (partida normal)"],
+	["B", "Atajo a la pelea con los jefes (demo)"],
 	["N", "Silenciar / activar la música"],
 	["F11", "Pantalla completa / ventana"],
 	["Menú de nivel", "Clic o flechas + Enter; botón para deshacer"],
@@ -119,6 +121,13 @@ func puede_abrirse() -> bool:
 	if arboles != null and arboles.visible:
 		return false
 	if _ranking_abierto(escena):
+		return false
+	# Pantalla de victoria de los jefes (Guille): no abrir nada encima.
+	for victoria in get_tree().get_nodes_in_group("pantalla_victoria"):
+		if victoria is CanvasItem and victoria.visible:
+			return false
+	var inventario = get_node_or_null("/root/InventarioUI")
+	if inventario != null and "abierto" in inventario and inventario.abierto:
 		return false
 	return true
 

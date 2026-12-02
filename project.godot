@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 Musica="*res://scripts/audio/musica.gd"
 MenuPausa="*res://scripts/ui/menu_pausa.gd"
+InventarioUI="*res://scripts/ui/inventario_ui.gd"
 
 [display]
 
