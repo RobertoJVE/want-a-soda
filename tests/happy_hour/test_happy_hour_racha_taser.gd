@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 ## Regresiones de Happy Hour (revisión del PR #33):
 ## 1) La racha se reinicia en el momento del daño, aunque el daño y la puntuación
@@ -12,6 +12,8 @@ var _pasan := 0
 var _fallan := 0
 
 func _init() -> void:
+	# Carpeta de datos temporal: no toca el ranking, el récord ni los ajustes reales.
+	aislar()
 	call_deferred("_run")
 
 func _run() -> void:

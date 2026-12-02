@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 ## Pruebas del ranking de Happy Hour: validación del nombre, QuickSort + búsqueda
 ## binaria reutilizados, archivo y la pantalla final (escribir nombre, Enter, Esc).
@@ -11,6 +11,8 @@ var _pasan := 0
 var _fallan := 0
 
 func _init() -> void:
+	# Carpeta de datos temporal: no toca el ranking, el récord ni los ajustes reales.
+	aislar()
 	call_deferred("_run")
 
 func _run() -> void:
