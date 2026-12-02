@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 ## Pruebas del menú de pausa (autoload MenuPausa): abrir con Esc, bloquear P/R
 ## con el menú abierto, continuar, confirmar reiniciar/salir, volumen, controles,
@@ -12,6 +12,8 @@ var menu: CanvasLayer
 var _respaldo_ajustes := ""
 
 func _init() -> void:
+	# Carpeta de datos temporal: no toca el ranking, el récord ni los ajustes reales.
+	aislar()
 	call_deferred("_run")
 
 func _run() -> void:
