@@ -16,6 +16,10 @@ const RUTA_RECORD := "user://happy_hour.cfg"
 @export var mult_dano_enemigos: float = 2.0
 @export var mult_velocidad_enemigos: float = 1.15
 @export var segundos_entre_oleadas: float = 2.5
+## Con el generador que escala el tope de enemigos por minuto (20 + 10 por minuto),
+## Happy Hour arranca como si fuera este minuto: 3 -> tope de 50 enemigos.
+@export var minuto_dificultad_inicial: int = 3
+@export_range(0.0, 1.0, 0.05) var probabilidad_tenchis: float = 0.35
 ## En 1 minuto no hay tiempo para menús: al subir de nivel se elige una mejora al azar.
 @export var mejora_automatica := true
 
@@ -90,6 +94,8 @@ func _aplicar_reglas() -> void:
 	if _generador != null:
 		# Las oleadas las programa Happy Hour: no esperamos a que mueran todos.
 		_generador.modo_continuo = false
+		if "_tiempo_partida_s" in _generador:
+			_generador._tiempo_partida_s = maxf(_generador._tiempo_partida_s, minuto_dificultad_inicial * 60.0)
 		_generador.enemigo_creado.connect(_on_enemigo_creado)
 		for enemigo in get_tree().get_nodes_in_group("enemigo"):
 			_on_enemigo_creado(enemigo)
@@ -163,6 +169,10 @@ func _programar_oleada() -> void:
 			"type": "warning_spawn" if i == 0 else "spawn",
 			"count": cantidad,
 			"angle": float(i) * TAU / 6.0 + float(_oleada) * 0.37,
+			# Campos del generador nuevo (el anterior los ignora): enemigos alrededor
+			# de Amado y mezcla de Tenchis con Gordito Bolito.
+			"random_angle": true,
+			"enemy": "tenchis" if (i == 3 or randf() < probabilidad_tenchis) else "bolito",
 		}
 		if i == 0:
 			evento["message"] = "¡Happy Hour! Oleada %d" % _oleada
