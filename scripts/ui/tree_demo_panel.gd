@@ -49,6 +49,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _abrir() -> void:
 	var mundo = get_tree().current_scene
+	var victoria = mundo.get_node_or_null("PantallaVictoria")
+	if victoria != null and victoria.visible:
+		return
 	if mundo.get_node("MenuNivel").visible or mundo.get_node("HUD/PanelDerrota").visible:
 		return
 	_pausa_previa = get_tree().paused
@@ -91,7 +94,7 @@ func _decision_enemigo_cercano() -> String:
 	var cercano: Node2D = null
 	var mejor := INF
 	for enemigo in get_tree().get_nodes_in_group("enemigo"):
-		if not is_instance_valid(enemigo) or enemigo.is_queued_for_deletion() or enemigo.ultima_decision.is_empty():
+		if not is_instance_valid(enemigo) or enemigo.is_queued_for_deletion() or not "ultima_decision" in enemigo or enemigo.ultima_decision.is_empty():
 			continue
 		var distancia: float = enemigo.global_position.distance_to(jugador.global_position)
 		if distancia < mejor:

@@ -3,10 +3,15 @@ extends Node
 
 signal estado_cola_cambio(programados: Array, ejecutados: Array, pendientes: int)
 signal enemigo_creado(enemigo: Node)
+signal fase_jefes_iniciada(jefes: Array)
 
 const SpawnQueueScript = preload("res://scripts/algorithms/spawn_queue.gd")
 const ENEMIGO_ESCENA = preload("res://enemigo(gordo_bolito).tscn")
 const ENEMIGO_TENCHIS_ESCENA = preload("res://enemigo_tenchis.tscn")
+const ENEMIGO_MUSCULOSO_ESCENA = preload("res://enemigo_marero_musculoso.tscn")
+const JEFE_CARLOS_ESCENA = preload("res://jefe_carlos_mario.tscn")
+const PantallaVictoriaScript = preload("res://scripts/ui/pantalla_victoria.gd")
+const TIEMPO_FASE_JEFES_S := 300.0
 const MAX_SPAWNS_PER_FRAME := 5
 const MAX_ACTIVE_ENEMIES := 70
 const DISTANCIA_MINIMA_SPAWN := 30.0
@@ -18,6 +23,9 @@ const INTENTOS_POSICION_SPAWN := 32
 @export_range(0.0, 1.0, 0.05) var probabilidad_tenchis: float = 0.35
 
 var numero_oleada := 1
+var fase_jefes_activa := false
+var jefes_activos: Array[Node] = []
+var _pantalla_victoria: Node
 
 var _cola = SpawnQueueScript.new()
 var _programados: Array[String] = []
@@ -35,10 +43,87 @@ func _ready() -> void:
 	_emitir_estado.call_deferred()
 
 func _process(delta: float) -> void:
+	if fase_jefes_activa:
+		return
 	_tiempo_partida_s += maxf(delta, 0.0)
+	if modo_continuo and _tiempo_partida_s >= TIEMPO_FASE_JEFES_S and not _es_happy_hour():
+		iniciar_fase_jefes()
+		return
 	avanzar_tiempo(delta)
 	if modo_continuo and _cola.is_empty():
 		_preparar_siguiente_oleada()
+
+func _es_happy_hour() -> bool:
+	return get_parent() != null and get_parent().has_node("HappyHour")
+
+## Al minuto 5: detiene oleadas, elimina enemigos y saca por detrás a Carlos Mario Vampiro.
+func iniciar_fase_jefes() -> Array[Node]:
+	if not is_inside_tree() or _es_happy_hour() or get_tree().paused:
+		return []
+	if fase_jefes_activa:
+		return jefes_activos.duplicate()
+
+	_tiempo_partida_s = maxf(_tiempo_partida_s, TIEMPO_FASE_JEFES_S)
+	fase_jefes_activa = true
+	jefes_activos.clear()
+
+	# 1. Vaciar la cola de oleadas pendientes
+	_cola.clear()
+	_programados.clear()
+	_ejecutados.clear()
+	_ultimo_evento = "FASE DE JEFES"
+	_ultimo_evento_data.clear()
+
+	# 2. Eliminar todos los enemigos activos dejando solo a Amado Neftalí
+	for enemigo in get_tree().get_nodes_in_group("enemigo"):
+		if is_instance_valid(enemigo) and not enemigo.is_queued_for_deletion():
+			enemigo.remove_from_group("enemigo")
+			enemigo.queue_free()
+
+	# 3. Preparar menú final GANASTE y aviso
+	var escena := get_parent()
+	if escena != null and (_pantalla_victoria == null or not is_instance_valid(_pantalla_victoria)):
+		_pantalla_victoria = escena.get_node_or_null("PantallaVictoria")
+		if _pantalla_victoria == null:
+			_pantalla_victoria = PantallaVictoriaScript.new()
+			escena.add_child(_pantalla_victoria)
+
+	if escena != null:
+		var checkpoint := escena.get_node_or_null("CheckpointController")
+		if checkpoint != null and checkpoint.has_method("mostrar_aviso"):
+			checkpoint.mostrar_aviso("¡MINUTO 5! APARECE CARLOS MARIO VAMPIRO")
+
+	# 4. Aparecer a Carlos Mario Vampiro desde atrás del jugador
+	var jugador := get_tree().get_first_node_in_group("jugador") as Node2D
+	var jefe := JEFE_CARLOS_ESCENA.instantiate()
+	jefe.set("indice_barra_hud", 0)
+	if jugador != null:
+		var pos := jugador.global_position + Vector2(-290.0, 0.0)
+		pos.y = clampf(pos.y, 345.0, 720.0)
+		jefe.global_position = pos
+	else:
+		jefe.global_position = Vector2(450.0, 500.0)
+	get_parent().add_child(jefe)
+	jefes_activos.append(jefe)
+	enemigo_creado.emit(jefe)
+	if jefe.has_signal("jefe_derrotado"):
+		jefe.jefe_derrotado.connect(_on_jefe_derrotado)
+	elif jefe.has_signal("muerte_real"):
+		jefe.muerte_real.connect(func(_id: int): _on_jefe_derrotado(jefe))
+
+	_emitir_estado()
+	fase_jefes_iniciada.emit(jefes_activos.duplicate())
+	return jefes_activos.duplicate()
+
+func _on_jefe_derrotado(jefe: Node) -> void:
+	jefes_activos.erase(jefe)
+	var quedan_vivos := false
+	for j in jefes_activos:
+		if is_instance_valid(j) and not j.is_queued_for_deletion():
+			quedan_vivos = true
+			break
+	if not quedan_vivos and _pantalla_victoria != null and is_instance_valid(_pantalla_victoria):
+		_pantalla_victoria.mostrar_victoria.call_deferred()
 
 func obtener_max_enemigos_actual() -> int:
 	var minutos_transcurridos := int(floor(_tiempo_partida_s / 60.0))
@@ -86,7 +171,7 @@ func _preparar_siguiente_oleada() -> void:
 			"count": cantidad_por_evento,
 			"angle": fposmod(angulo_base, TAU),
 			"random_angle": true,
-			"enemy": "tenchis" if es_tenchis else "bolito",
+			"enemy": "tenchis" if es_tenchis else ("musculoso" if i == 4 else "bolito"),
 		}
 		if i == 2:
 			evento["message"] = "¡Oleada %d en 360°!" % numero_oleada
@@ -149,6 +234,8 @@ func despachar_siguiente_evento() -> Dictionary:
 
 func _seleccionar_escena_enemigo(evento: Dictionary) -> PackedScene:
 	var tipo_enemigo := str(evento.get("enemy", ""))
+	if tipo_enemigo == "musculoso":
+		return ENEMIGO_MUSCULOSO_ESCENA
 	if tipo_enemigo == "tenchis":
 		return ENEMIGO_TENCHIS_ESCENA
 	if tipo_enemigo == "bolito":
@@ -176,7 +263,7 @@ func _calcular_posicion_spawn_360(jugador: Node2D, evento: Dictionary, intento: 
 	return posicion
 
 func _procesar_un_spawn(ignorar_tiempo: bool) -> bool:
-	if _cola.is_empty() or not is_inside_tree():
+	if fase_jefes_activa or _cola.is_empty() or not is_inside_tree():
 		return false
 	var evento: Dictionary = _cola.peek()
 	if not ignorar_tiempo and float(evento["time_s"]) > _tiempo_s:
@@ -251,7 +338,10 @@ func _emitir_estado() -> void:
 	var activos := get_tree().get_nodes_in_group("enemigo").size()
 	var max_actual := obtener_max_enemigos_actual()
 	if texto_oleada:
-		texto_oleada.text = "Oleada %d | %02d:%02d | Enemigos: %d/%d" % [numero_oleada, mins, segs, activos, max_actual]
+		if fase_jefes_activa:
+			texto_oleada.text = "FASE DE JEFES | %02d:%02d | Jefes: %d" % [mins, segs, jefes_activos.size()]
+		else:
+			texto_oleada.text = "Oleada %d | %02d:%02d | Enemigos: %d/%d" % [numero_oleada, mins, segs, activos, max_actual]
 	if texto:
 		var ejecutados_texto := "—" if _ejecutados.is_empty() else " → ".join(_ejecutados)
 		var frente := obtener_frente()

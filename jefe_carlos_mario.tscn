@@ -1,0 +1,153 @@
+[gd_scene format=3 uid="uid://cpr0jiorr14t7"]
+
+[ext_resource type="Script" uid="uid://byqbi0gxbe0ym" path="res://scripts/gameplay/jefe_final.gd" id="1_a57wy"]
+[ext_resource type="Texture2D" uid="uid://b06p3gkis2mbc" path="res://assets/maps/Firefly_quitame el fondo o ya se quito, que quede formato png 325115.png" id="2_35d2r"]
+[ext_resource type="Texture2D" uid="uid://b4xlwlype18q2" path="res://assets/maps/Firefly.png" id="2_ujg8d"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_by24i"]
+radius = 59.333332
+height = 184.66666
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uk4g3"]
+atlas = ExtResource("2_ujg8d")
+region = Rect2(0, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_utk6l"]
+atlas = ExtResource("2_ujg8d")
+region = Rect2(516, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jbvh4"]
+atlas = ExtResource("2_ujg8d")
+region = Rect2(1032, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nnqgy"]
+atlas = ExtResource("2_ujg8d")
+region = Rect2(1548, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f1vrg"]
+atlas = ExtResource("2_ujg8d")
+region = Rect2(2064, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qt8yj"]
+atlas = ExtResource("2_ujg8d")
+region = Rect2(2580, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a3q3v"]
+atlas = ExtResource("2_ujg8d")
+region = Rect2(3096, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_58vu6"]
+atlas = ExtResource("2_ujg8d")
+region = Rect2(3612, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ujg8d"]
+atlas = ExtResource("2_35d2r")
+region = Rect2(0, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xl6mn"]
+atlas = ExtResource("2_35d2r")
+region = Rect2(516, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r1hbj"]
+atlas = ExtResource("2_35d2r")
+region = Rect2(1032, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bmo8u"]
+atlas = ExtResource("2_35d2r")
+region = Rect2(1548, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_m7l4x"]
+atlas = ExtResource("2_35d2r")
+region = Rect2(2064, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_p6wik"]
+atlas = ExtResource("2_35d2r")
+region = Rect2(2580, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvgg2"]
+atlas = ExtResource("2_35d2r")
+region = Rect2(3096, 0, 516, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3fuga"]
+atlas = ExtResource("2_35d2r")
+region = Rect2(3612, 0, 516, 1024)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_4wv8l"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uk4g3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_utk6l")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jbvh4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nnqgy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f1vrg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qt8yj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a3q3v")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_58vu6")
+}],
+"loop": 2,
+"name": &"atacar",
+"speed": 15.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ujg8d")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xl6mn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r1hbj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bmo8u")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_m7l4x")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_p6wik")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvgg2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3fuga")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 11.0
+}]
+
+[node name="JefeCarlosMario" type="CharacterBody2D" unique_id=1382882370 groups=["enemigo"]]
+scale = Vector2(0.6, 0.6)
+collision_layer = 4
+collision_mask = 5
+motion_mode = 1
+safe_margin = 0.001
+script = ExtResource("1_a57wy")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=932353041]
+position = Vector2(-11, 6)
+shape = SubResource("CapsuleShape2D_by24i")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1231446529]
+position = Vector2(-34.999992, -20.000008)
+scale = Vector2(0.45441824, 0.4091797)
+sprite_frames = SubResource("SpriteFrames_4wv8l")
+animation = &"atacar"
+autoplay = "default"
