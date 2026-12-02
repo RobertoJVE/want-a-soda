@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 ## Pruebas del director de música (autoload Musica): menú desde el inicio,
 ## partida con inicio al azar, loop al final, Happy Hour x1.25, pausa, silencio
@@ -9,6 +9,8 @@ var _fallan := 0
 var musica: Node
 
 func _init() -> void:
+	# Carpeta de datos temporal: no toca el ranking, el récord ni los ajustes reales.
+	aislar()
 	call_deferred("_run")
 
 func _run() -> void:
