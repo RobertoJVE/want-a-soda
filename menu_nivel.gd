@@ -132,9 +132,22 @@ const CATALOGO_MEJORAS: Array[Dictionary] = [
 
 var opciones_actuales: Array[Dictionary] = []
 
+# Con varias elecciones pendientes el menú se reabre en el mismo frame y Boton1 queda bajo
+# el cursor: el segundo clic de un doble clic elegía también en el menú nuevo. Se descartan
+# los clics de mouse de los primeros ms tras abrir (Time avanza aunque el juego esté en
+# pausa). Se filtra en _input, antes que la GUI, y solo el mouse: seleccionar_mejora() y
+# pressed.emit() (Happy Hour, pruebas) y el teclado no pasan por aquí.
+const GUARDA_CLIC_MS := 350
+var _abierto_en_ms := -GUARDA_CLIC_MS
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	hide()
+
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventMouseButton and event.pressed \
+			and Time.get_ticks_msec() - _abierto_en_ms < GUARDA_CLIC_MS:
+		get_viewport().set_input_as_handled()
 
 func abrir_mejoras(jugador: Node = null) -> void:
 	_generar_opciones(jugador, jugador == null or jugador.recarga_escopeta > 0.35)
@@ -197,6 +210,7 @@ func _generar_opciones(jugador: Node, permitir_recarga: bool) -> void:
 		opciones_actuales.append(candidatas[i])
 
 	_pintar_tarjetas()
+	_abierto_en_ms = Time.get_ticks_msec()
 	show()
 	var btn1 := get_node_or_null("VBoxContainer/Boton1") as Control
 	if btn1 != null and btn1.visible:

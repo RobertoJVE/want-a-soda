@@ -12,6 +12,8 @@ extends SceneTree
 # - Game Over de la integración (GO): HUD/PanelDerrota con menu_muerte.gd. R reinicia una
 #   sola vez al morir, F3 no abre el panel de árboles encima y SALIR vuelve al menú
 #   principal sin pausa.
+# - Bug #4: con 2 elecciones pendientes, un doble clic real en el menú de nivel elige una
+#   sola mejora (el menú se reabre en el mismo frame con Boton1 bajo el cursor).
 #
 # Los scripts se cargan con load() y no con preload(): si mundo.gd no compila, preload
 # rompería todo el runner antes de empezar; así la prueba de integridad lo reporta.
@@ -67,6 +69,7 @@ func _run() -> void:
 		await _probar_cigarros_nivel_maximo()
 		await _probar_aviso_deshacer()
 		await _probar_game_over_integracion()
+		await _probar_doble_clic_menu_nivel()
 
 	print("QA: %d PASAN, %d FALLAN" % [_pasan, _fallos.size()])
 	quit(0 if _fallos.is_empty() else 1)
@@ -350,3 +353,68 @@ func _probar_game_over_integracion() -> void:
 	await create_timer(0.8, true).timeout
 	_assert("GO SALIR lleva al menú principal sin pausa", current_scene != null
 		and current_scene.scene_file_path == "res://menu_principal.tscn" and not paused)
+
+# --- Bug #4: doble clic en el menú de nivel ---
+
+# En headless la ventana mide 64x64 y el stretch la escala: los clics se mandan con
+# coordenadas locales del viewport (push_input(evento, true)) para que lleguen a la GUI.
+func _clic_mouse(pos: Vector2, presionado: bool, doble := false) -> void:
+	var evento := InputEventMouseButton.new()
+	evento.button_index = MOUSE_BUTTON_LEFT
+	evento.position = pos
+	evento.global_position = pos
+	evento.pressed = presionado
+	evento.double_click = doble
+	evento.button_mask = MOUSE_BUTTON_MASK_LEFT if presionado else 0
+	root.push_input(evento, true)
+
+func _probar_doble_clic_menu_nivel() -> void:
+	var mundo = await _cargar_mundo_completo()
+	var jugador = mundo.get_node("Jugador(Amado Neftali)")
+	var menu = mundo.get_node("MenuNivel")
+	jugador.elecciones_pendientes = 2
+	jugador._abrir_mejora_pendiente()
+	await create_timer(0.45, true).timeout # el jugador mira las opciones antes de hacer clic
+	var pos: Vector2 = menu.get_node("VBoxContainer/Boton1").get_global_rect().get_center()
+	var movimiento := InputEventMouseMotion.new()
+	movimiento.position = pos
+	movimiento.global_position = pos
+	root.push_input(movimiento, true)
+	await process_frame
+	var historial_inicial: int = jugador.historial_build._data.size()
+
+	# Doble clic: el primero elige y el menú se reabre; el segundo cae sobre el menú nuevo.
+	_clic_mouse(pos, true)
+	await process_frame
+	_clic_mouse(pos, false)
+	await process_frame
+	_clic_mouse(pos, true, true)
+	await process_frame
+	_clic_mouse(pos, false)
+	for i in range(3):
+		await process_frame
+	var elegidas: int = jugador.historial_build._data.size() - historial_inicial
+	_assert("#4 doble clic con 2 elecciones elige una sola mejora (%d)" % elegidas,
+		elegidas == 1 and jugador.elecciones_pendientes == 1)
+	_assert("#4 tras el doble clic el menú sigue abierto para la segunda elección", menu.visible and paused)
+
+	# Pasado el tiempo de guarda, un clic normal sí elige.
+	await create_timer(0.45, true).timeout
+	_clic_mouse(pos, true)
+	await process_frame
+	_clic_mouse(pos, false)
+	for i in range(3):
+		await process_frame
+	_assert("#4 un clic después del tiempo de guarda sí elige",
+		jugador.historial_build._data.size() - historial_inicial == 2 and jugador.elecciones_pendientes == 0)
+
+	# La guarda es solo para el mouse: pulsar por código justo al abrir (Happy Hour y
+	# test_xp_menu lo hacen) sigue eligiendo.
+	jugador.elecciones_pendientes = 1
+	jugador._abrir_mejora_pendiente()
+	menu.get_node("VBoxContainer/Boton1").pressed.emit()
+	_assert("#4 pressed.emit() justo al abrir sigue eligiendo", jugador.elecciones_pendientes == 0)
+
+	paused = false
+	mundo.queue_free()
+	await process_frame
