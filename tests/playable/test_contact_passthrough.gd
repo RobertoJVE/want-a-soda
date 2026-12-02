@@ -22,11 +22,17 @@ func _run() -> void:
 	mundo.get_node("TaserRecursivo/Timer").stop()
 	_assert("jugador y enemigos no comparten capa física", jugador.collision_layer == 2 and jugador.collision_mask == 1)
 	var inicio: Vector2 = jugador.global_position
+	# El límite sale del mapa real en vez de un número fijo: la barrera está centrada en
+	# MapaHorizontal.BORDE_SUPERIOR y mide 20 px de alto, así que su borde de abajo es
+	# BORDE_SUPERIOR + 10. El centro del jugador nunca debe quedar por encima de ese borde.
+	var mapa = mundo.get_node("MapaHorizontal")
+	var borde_barrera_superior: float = mapa.BORDE_SUPERIOR + 10.0
 	Input.action_press("ui_up")
 	for i in range(90):
 		await physics_frame
 	Input.action_release("ui_up")
-	_assert("barrera superior sigue bloqueando", jugador.global_position.y >= 335.0)
+	print("Barrera superior: jugador terminó en y=%.1f (límite %.1f)" % [jugador.global_position.y, borde_barrera_superior])
+	_assert("barrera superior sigue bloqueando", jugador.global_position.y >= borde_barrera_superior)
 	jugador.global_position = inicio
 	Input.action_press("ui_down")
 	for i in range(90):
