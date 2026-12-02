@@ -9,6 +9,8 @@ signal happy_hour_terminado(puntaje: int, motivo: String)
 
 const RUTA_RECORD := "user://happy_hour.cfg"
 const ESCENA_MENU := "res://menu_principal.tscn"
+const RankingHappyHourScript = preload("res://scripts/gameplay/ranking_happy_hour.gd")
+const PUESTOS_VISIBLES := 5
 
 @export var duracion_s: float = 60.0
 @export var mult_velocidad_jugador: float = 1.5
@@ -61,6 +63,16 @@ var _label_aviso: Label
 var _tween_aviso: Tween
 var _panel_final: ColorRect
 var _label_final: Label
+var _caja_ranking: VBoxContainer
+var _label_pedir_nombre: Label
+var _entrada_nombre: LineEdit
+var _label_error_nombre: Label
+var _label_tabla: Label
+var _label_controles_final: Label
+var _ranking: RankingHappyHour
+var _puesto_guardado := 0
+## Ruta del ranking; las pruebas la cambian para no tocar el ranking real.
+var ruta_ranking := RankingHappyHourScript.RUTA_POR_DEFECTO
 
 func _ready() -> void:
 	# Corre aun en pausa para poder cerrar el menú de mejora por su cuenta;
@@ -148,6 +160,14 @@ func _input(event: InputEvent) -> void:
 	if not terminado:
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if _escribiendo_nombre():
+		# Las letras van a la caja de texto (R, P o M no reinician ni salen).
+		if event.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			_omitir_ranking()
+		elif event.keycode == KEY_F3:
+			get_viewport().set_input_as_handled()
 		return
 	if event.keycode == KEY_P or event.keycode == KEY_F3:
 		get_viewport().set_input_as_handled()
@@ -290,14 +310,67 @@ func _terminar(motivo: String) -> void:
 	var texto_controles = _mundo.get_node_or_null("HUD/TextoControles")
 	if texto_controles != null:
 		texto_controles.text = "FIN — R jugar otra vez"
-	_label_final.text = "%s\n\nPUNTAJE: %d%s\n\nBajas: %d   Monedas: %d   Cajas: %d\nRécord: %d\n\nR — jugar otra vez%s" % [
+	_label_final.text = "%s\n\nPUNTAJE: %d%s\nBajas: %d   Monedas: %d   Cajas: %d   Récord: %d" % [
 		motivo, puntaje, "   ¡NUEVO RÉCORD!" if es_record else "",
 		bajas, monedas, cajas, record,
-		"     M — menú principal" if ResourceLoader.exists(ESCENA_MENU) else "",
 	]
 	_panel_final.show()
+	_pedir_nombre()
 	_actualizar_hud(0.0)
 	happy_hour_terminado.emit(puntaje, motivo)
+
+# --- Ranking de Happy Hour (QuickSort + búsqueda binaria) ---
+func _pedir_nombre() -> void:
+	_ranking = RankingHappyHourScript.new(ruta_ranking)
+	_puesto_guardado = 0
+	_label_pedir_nombre.show()
+	_entrada_nombre.show()
+	_entrada_nombre.text = ""
+	_label_error_nombre.text = ""
+	_entrada_nombre.grab_focus()
+	_mostrar_tabla()
+	_label_controles_final.text = "Enter — guardar en el ranking     Esc — no guardar"
+
+func _escribiendo_nombre() -> bool:
+	return _entrada_nombre != null and _entrada_nombre.visible
+
+func _on_nombre_enviado(texto: String) -> void:
+	var error := RankingHappyHourScript.validar_nombre(texto)
+	if not error.is_empty():
+		_label_error_nombre.text = error
+		_pulso(_label_error_nombre, 1.2)
+		_entrada_nombre.grab_focus()
+		return
+	_puesto_guardado = _ranking.agregar(texto, puntaje, bajas)
+	_cerrar_entrada_nombre()
+	_label_pedir_nombre.text = "¡Guardado! Puesto #%d de %d" % [_puesto_guardado, _ranking.entradas.size()]
+	_label_pedir_nombre.show()
+	_mostrar_tabla()
+
+func _omitir_ranking() -> void:
+	_cerrar_entrada_nombre()
+	_label_pedir_nombre.text = "Partida sin guardar en el ranking"
+	_label_pedir_nombre.show()
+
+func _cerrar_entrada_nombre() -> void:
+	_entrada_nombre.release_focus()
+	_entrada_nombre.hide()
+	_label_error_nombre.text = ""
+	_label_controles_final.text = "R — jugar otra vez%s" % ("     M — menú principal" if ResourceLoader.exists(ESCENA_MENU) else "")
+
+func _mostrar_tabla() -> void:
+	var lineas: Array[String] = ["— RANKING HAPPY HOUR —"]
+	var mejores := _ranking.top(PUESTOS_VISIBLES)
+	if mejores.is_empty():
+		lineas.append("(todavía no hay partidas)")
+	for entrada in mejores:
+		var puesto := _ranking.puesto_de(int(entrada["puntaje"]))
+		var marca := "  ◀ TÚ" if _puesto_guardado > 0 and puesto == _puesto_guardado and int(entrada["puntaje"]) == puntaje else "      "
+		lineas.append("%2d. %-12s %6d pts%s" % [puesto, entrada["nombre"], int(entrada["puntaje"]), marca])
+	if _puesto_guardado > PUESTOS_VISIBLES:
+		lineas.append("...")
+		lineas.append("%2d. %-12s %6d pts  ◀ TÚ" % [_puesto_guardado, "(tú)", puntaje])
+	_label_tabla.text = "\n".join(lineas)
 
 func _cargar_record() -> int:
 	var cfg := ConfigFile.new()
@@ -372,12 +445,52 @@ func _crear_hud() -> void:
 	_panel_final.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_panel_final.hide()
 	_capa.add_child(_panel_final)
-	_label_final = _crear_label(30, Color(1, 1, 1), _panel_final)
+	_label_final = _crear_label(28, Color(1, 1, 1), _panel_final)
 	_label_final.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_label_final.anchor_top = 0.04
+	_label_final.anchor_bottom = 0.34
+	_label_final.offset_top = 0
+	_label_final.offset_bottom = 0
 	_label_final.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label_final.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
+	_caja_ranking = VBoxContainer.new()
+	_caja_ranking.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_caja_ranking.anchor_left = 0.25
+	_caja_ranking.anchor_right = 0.75
+	_caja_ranking.anchor_top = 0.36
+	_caja_ranking.anchor_bottom = 0.98
+	_caja_ranking.offset_left = 0
+	_caja_ranking.offset_right = 0
+	_caja_ranking.offset_top = 0
+	_caja_ranking.offset_bottom = 0
+	_caja_ranking.add_theme_constant_override("separation", 6)
+	_panel_final.add_child(_caja_ranking)
+	_label_pedir_nombre = _crear_label(22, Color(1.0, 0.85, 0.2), _caja_ranking)
+	_label_pedir_nombre.text = "Escribe tu nombre para el ranking:"
+	_label_pedir_nombre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_entrada_nombre = LineEdit.new()
+	_entrada_nombre.placeholder_text = "Nombre (máx. %d)" % RankingHappyHourScript.LARGO_MAXIMO_NOMBRE
+	_entrada_nombre.max_length = 24 # Deja pasar un poco más para poder avisar "muy largo".
+	_entrada_nombre.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_entrada_nombre.add_theme_font_size_override("font_size", 22)
+	_entrada_nombre.custom_minimum_size = Vector2(0, 40)
+	_entrada_nombre.text_submitted.connect(_on_nombre_enviado)
+	_caja_ranking.add_child(_entrada_nombre)
+	_label_error_nombre = _crear_label(18, Color(1.0, 0.4, 0.4), _caja_ranking)
+	_label_error_nombre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label_tabla = _crear_label(20, Color(0.9, 0.95, 1.0), _caja_ranking)
+	_label_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label_tabla.label_settings.font = _fuente_monoespaciada()
+	_label_controles_final = _crear_label(22, Color(1, 1, 1), _caja_ranking)
+	_label_controles_final.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
 	_actualizar_hud(0.0)
+
+func _fuente_monoespaciada() -> Font:
+	var fuente := SystemFont.new()
+	fuente.font_names = PackedStringArray(["DejaVu Sans Mono", "Consolas", "Menlo", "Courier New", "monospace"])
+	return fuente
 
 func _crear_label(tamano: int, color: Color, padre: Node = null) -> Label:
 	var label := Label.new()
