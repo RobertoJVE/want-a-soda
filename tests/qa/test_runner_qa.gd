@@ -294,6 +294,25 @@ func _probar_aviso_deshacer() -> void:
 	_assert("#2 tras elegir una mejora: el aviso dice que restauró el build",
 		aviso.is_visible_in_tree() and aviso.text == "Undo LIFO: build anterior restaurado")
 
+	# El aviso lee el mensaje en el momento de la señal: eso exige que el jugador (que hace
+	# el Undo) esté conectado antes que CheckpointController.
+	var orden: Array = []
+	for conexion in menu.deshacer_solicitado.get_connections():
+		orden.append(conexion["callable"].get_object())
+	var controlador = mundo.get_node("CheckpointController")
+	_assert("#2 el jugador recibe deshacer_solicitado antes que CheckpointController",
+		orden.has(jugador) and orden.has(controlador) and orden.find(jugador) < orden.find(controlador))
+
+	# Deshacer y elegir otra mejora en el mismo frame (revisión de Javier): el aviso muestra
+	# el mensaje del Undo, no el de la mejora elegida después.
+	boton_deshacer.pressed.emit()
+	var mensaje_undo: String = jugador.ultimo_mensaje_build
+	_assert("#2 se elige otra mejora en el mismo frame", menu.seleccionar_mejora(0))
+	var mensaje_mejora: String = jugador.ultimo_mensaje_build
+	await process_frame
+	_assert("#2 deshacer y elegir en el mismo frame: el aviso muestra el Undo ('%s', no '%s')" % [aviso.text, mensaje_mejora],
+		mensaje_undo.begins_with("Undo") and aviso.text == mensaje_undo and aviso.is_visible_in_tree())
+
 	# Al morir con el aviso en pantalla, se esconde (no queda encima del Game Over).
 	menu.hide()
 	paused = false

@@ -18,10 +18,12 @@ func _ready() -> void:
 		jugador.murio.connect(_ocultar_aviso)
 	_crear_aviso_temporal()
 	# El mensaje del Undo se guardaba solo en HUD/PanelCheckpoint/TextoBuild, que está oculto.
-	# Diferido: corre después de deshacer_ultima_mejora(), sin importar el orden de conexión.
+	# Conexión directa: el jugador se conecta antes (Jugador va antes que CheckpointController
+	# en mundo.tscn, así que su _ready corre primero), y el mensaje se lee justo después de
+	# deshacer_ultima_mejora(), antes de que otra mejora del mismo frame lo cambie.
 	var menu_nivel = get_parent().get_node_or_null("MenuNivel")
 	if menu_nivel != null and menu_nivel.has_signal("deshacer_solicitado"):
-		menu_nivel.deshacer_solicitado.connect(_on_deshacer_solicitado, CONNECT_DEFERRED)
+		menu_nivel.deshacer_solicitado.connect(_on_deshacer_solicitado)
 	var reiniciar = get_parent().get_node_or_null("HUD/PanelDerrota/Reiniciar")
 	if reiniciar != null:
 		reiniciar.pressed.connect(reiniciar_partida)
@@ -112,10 +114,11 @@ func _ocultar_aviso() -> void:
 	if _timer_aviso.is_inside_tree():
 		_timer_aviso.stop()
 
+# El mensaje se captura en el momento de la señal; solo mostrarlo se difiere.
 func _on_deshacer_solicitado() -> void:
 	var jugador = get_parent().get_node_or_null("Jugador(Amado Neftali)")
 	if jugador != null and "ultimo_mensaje_build" in jugador:
-		mostrar_aviso(jugador.ultimo_mensaje_build)
+		mostrar_aviso.call_deferred(String(jugador.ultimo_mensaje_build))
 
 func reiniciar_partida() -> void:
 	get_tree().paused = false
