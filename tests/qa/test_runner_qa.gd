@@ -201,6 +201,14 @@ func _probar_paquete_nunca_dentro_de_vehiculo(mundo) -> void:
 	var todo_tapado: Vector2 = mundo._buscar_posicion_libre(1000.0, 500.0)
 	_assert("#3 todo tapado: termina y no queda dentro de un vehículo", mundo._es_punto_libre(todo_tapado, 0.0))
 
+	# Todo lo cargado tapado y además un vehículo que cruza el borde del último tramo
+	# (revisión de Javier): el respaldo tampoco puede quedar dentro de ese vehículo.
+	mundo.obstaculos_rect.assign([Rect2(0.0, 0.0, fin_cargado, 1000.0),
+		Rect2(fin_cargado - 100.0, 400.0, 250.0, 200.0)])
+	var borde_tapado: Vector2 = mundo._buscar_posicion_libre(1000.0, 500.0)
+	_assert("#3 vehículo en el borde del último tramo: el paquete no queda dentro (%s)" % borde_tapado,
+		mundo._es_punto_libre(borde_tapado, 0.0))
+
 	mapa.free()
 	tramo_0.free()
 	tramo_1.free()
