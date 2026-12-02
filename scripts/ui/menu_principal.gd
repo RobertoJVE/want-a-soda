@@ -1,6 +1,7 @@
 extends Control
 
 const ESCENA_JUEGO := "res://mundo.tscn"
+const ESCENA_HAPPY_HOUR := "res://happy_hour.tscn"
 
 @onready var fondo: Control = $Fondo
 @onready var centro: CenterContainer = $Centro
@@ -13,6 +14,7 @@ var _capa_pixel: ColorRect
 var _material_pixel: ShaderMaterial
 var _logo_box: VBoxContainer
 var _fuente_retro: SystemFont
+var boton_happy_hour: Button
 
 func _ready() -> void:
 	get_tree().paused = false
@@ -25,11 +27,11 @@ func _ready() -> void:
 	_crear_transicion_pixelada()
 
 	boton_jugar.pressed.connect(_on_jugar_pressed)
+	boton_happy_hour.pressed.connect(_on_happy_hour_pressed)
 	boton_salir.pressed.connect(_on_salir_pressed)
-	boton_jugar.mouse_entered.connect(func(): boton_jugar.grab_focus())
-	boton_salir.mouse_entered.connect(func(): boton_salir.grab_focus())
-	boton_jugar.focus_entered.connect(_actualizar_flechas)
-	boton_salir.focus_entered.connect(_actualizar_flechas)
+	for boton in [boton_jugar, boton_happy_hour, boton_salir]:
+		boton.mouse_entered.connect(boton.grab_focus)
+		boton.focus_entered.connect(_actualizar_flechas)
 
 	boton_jugar.grab_focus()
 	_actualizar_flechas()
@@ -90,17 +92,22 @@ func _armar_botones_arcade() -> void:
 	var botones_box := VBoxContainer.new()
 	botones_box.anchor_left = 0.69
 	botones_box.anchor_right = 0.96
-	botones_box.anchor_top = 0.68
+	botones_box.anchor_top = 0.62
 	botones_box.anchor_bottom = 0.93
 	botones_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	botones_box.add_theme_constant_override("separation", 14)
 	add_child(botones_box)
 
 	boton_jugar.reparent(botones_box)
+	# Modo Happy Hour (1 minuto, más intenso): botón creado aquí para no tocar la escena.
+	boton_happy_hour = Button.new()
+	boton_happy_hour.name = "BotonHappyHour"
+	botones_box.add_child(boton_happy_hour)
 	boton_salir.reparent(botones_box)
 	centro.visible = false
 
 	_estilizar_boton(boton_jugar, Color("#991b1b"), Color("#dc2626"), Color("#f59e0b"), 56, 25)
+	_estilizar_boton(boton_happy_hour, Color("#7c2d12"), Color("#ea580c"), Color("#fbbf24"), 52, 22)
 	_estilizar_boton(boton_salir, Color("#0f172a"), Color("#1e293b"), Color("#ca8a04"), 48, 21)
 
 func _estilizar_boton(boton: Button, bg_normal: Color, bg_activo: Color, borde: Color, alto: int, tam_fuente: int) -> void:
@@ -187,10 +194,18 @@ func _animar_flotacion_logo() -> void:
 
 func _actualizar_flechas() -> void:
 	boton_jugar.text = "▶  JUGAR  ◀" if boton_jugar.has_focus() else "JUGAR"
+	boton_happy_hour.text = "▶  HAPPY HOUR  ◀" if boton_happy_hour.has_focus() else "HAPPY HOUR"
 	boton_salir.text = "▶  SALIR  ◀" if boton_salir.has_focus() else "SALIR"
 
 func _on_jugar_pressed() -> void:
+	_iniciar_escena(ESCENA_JUEGO)
+
+func _on_happy_hour_pressed() -> void:
+	_iniciar_escena(ESCENA_HAPPY_HOUR)
+
+func _iniciar_escena(ruta_escena: String) -> void:
 	boton_jugar.disabled = true
+	boton_happy_hour.disabled = true
 	boton_salir.disabled = true
 	_capa_pixel.visible = true
 
@@ -203,7 +218,7 @@ func _on_jugar_pressed() -> void:
 		64.0,
 		0.35
 	)
-	tween.tween_callback(func(): get_tree().change_scene_to_file(ESCENA_JUEGO))
+	tween.tween_callback(func(): get_tree().change_scene_to_file(ruta_escena))
 
 func _on_salir_pressed() -> void:
 	get_tree().quit()
