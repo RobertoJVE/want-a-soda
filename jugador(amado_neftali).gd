@@ -392,22 +392,27 @@ func _atacar_cana_rica(nv: int) -> void:
 	var acum_botella: Array = [0.0]
 	var tiempo_vuelo: float = clampf(global_position.distance_to(destino) / 520.0, 0.14, 0.55)
 	var elapsed: float = 0.0
+	var arbol := get_tree()
+	var escena := arbol.current_scene
 
-	while elapsed < tiempo_vuelo and is_instance_valid(botella):
-		if get_tree().paused:
-			await get_tree().process_frame
+	while is_inside_tree() and not is_queued_for_deletion() and arbol.current_scene == escena \
+			and is_instance_valid(botella) and botella.is_inside_tree() and not botella.is_queued_for_deletion():
+		if elapsed >= tiempo_vuelo:
+			botella.queue_free()
+			_explotar_cana_rica(destino, radio_exp, dano_exp)
+			return
+		if arbol.paused:
+			await arbol.process_frame
 			continue
 		var dt: float = get_process_delta_time()
 		elapsed += dt
 		var t: float = clampf(elapsed / tiempo_vuelo, 0.0, 1.0)
 		botella.global_position = global_position.lerp(destino, t) + Vector2(0.0, -sin(t * PI) * 28.0)
 		_avanzar_tira_en_loop(botella, acum_botella, dt, 11.0)
-		await get_tree().process_frame
+		await arbol.process_frame
 
 	if is_instance_valid(botella):
 		botella.queue_free()
-
-	_explotar_cana_rica(destino, radio_exp, dano_exp)
 
 func _explotar_cana_rica(centro: Vector2, radio_exp: float, dano_exp: int) -> void:
 	var spr_exp := _crear_sprite_tira("anim_explosion_cana.png", 1.0 * mult_area)
@@ -452,17 +457,21 @@ func _mover_piedra_resortera(piedra: Sprite2D, dir: Vector2, dano: int, vel: flo
 	var acum_piedra: Array = [0.0]
 	var golpeados: Dictionary = {}
 	var transcurrido: float = 0.0
+	var arbol := get_tree()
+	var escena := arbol.current_scene
 
-	while transcurrido < duracion and is_instance_valid(piedra):
-		if get_tree().paused:
-			await get_tree().process_frame
+	while transcurrido < duracion and is_inside_tree() and not is_queued_for_deletion() \
+			and arbol.current_scene == escena and is_instance_valid(piedra) \
+			and piedra.is_inside_tree() and not piedra.is_queued_for_deletion():
+		if arbol.paused:
+			await arbol.process_frame
 			continue
 		var dt: float = get_process_delta_time()
 		transcurrido += dt
 		piedra.global_position += dir * vel * dt
 		_avanzar_tira_en_loop(piedra, acum_piedra, dt, 13.0)
 
-		for nodo in get_tree().get_nodes_in_group("enemigo"):
+		for nodo in arbol.get_nodes_in_group("enemigo"):
 			if nodo is Node2D and is_instance_valid(nodo):
 				var en := nodo as Node2D
 				var id_en: int = en.get_instance_id()
@@ -472,7 +481,7 @@ func _mover_piedra_resortera(piedra: Sprite2D, dir: Vector2, dano: int, vel: flo
 					piedra.queue_free()
 					return
 
-		await get_tree().process_frame
+		await arbol.process_frame
 
 	if is_instance_valid(piedra):
 		piedra.queue_free()
