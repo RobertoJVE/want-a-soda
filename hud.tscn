@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://cn3leyhok70d0"]
 
 [ext_resource type="Script" path="res://scripts/ui/tree_demo_panel.gd" id="tree_panel_script"]
+[ext_resource type="Script" path="res://scripts/ui/menu_muerte.gd" id="menu_muerte"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_aou4a"]
 
@@ -82,6 +83,7 @@ offset_bottom = 214.0
 text = "Estado: EN JUEGO | P pausa | R reinicia estructuras"
 
 [node name="PanelDerrota" type="ColorRect" parent="."]
+script = ExtResource("menu_muerte")
 visible = false
 process_mode = 3
 offset_right = 1152.0

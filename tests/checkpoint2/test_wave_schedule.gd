@@ -51,11 +51,12 @@ func _run() -> void:
 	mundo_cap.add_child(jugador_cap)
 	var manager_cap = WaveManagerScript.new()
 	mundo_cap.add_child(manager_cap)
-	for i in range(50):
+	for i in range(manager_cap.obtener_max_enemigos_actual()):
 		var enemigo := Node2D.new()
 		enemigo.add_to_group("enemigo")
 		mundo_cap.add_child(enemigo)
-	_assert("cap 50 conserva el evento", manager_cap.avanzar_tiempo(10.0) == 0 and manager_cap.pendientes() == 5)
+	_assert("el tope activo conserva el frente FIFO", manager_cap.avanzar_tiempo(10.0) == 0
+		and manager_cap.pendientes() == 5 and manager_cap.obtener_frente().get("id") == "W01")
 	mundo_cap.get_children().back().free()
 	_assert("al liberar espacio reanuda FIFO", manager_cap.procesar_eventos_pendientes() == 1 and manager_cap.obtener_orden_ejecutado() == ["W01"])
 	paused = true

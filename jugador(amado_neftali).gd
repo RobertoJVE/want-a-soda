@@ -74,6 +74,7 @@ var _cd_cana_rica: float = 0.0
 var _cd_resortera: float = 0.0
 var _angulo_capirucho: float = 0.0
 var _nodos_capirucho: Array[Dictionary] = []
+var _contactos_capirucho: Dictionary = {}
 var _pivote_capirucho: Node2D = null
 var _regen_acum: float = 0.0
 var _cache_texturas_armas: Dictionary = {}
@@ -295,10 +296,7 @@ func _procesar_armas_automaticas(delta: float) -> void:
 		_cd_taser -= delta * cad
 		if _cd_taser <= 0.0:
 			_cd_taser = maxf(0.55, 1.65 - (get_nivel_arma("taser") - 1) * 0.14)
-			# Stage 1: use the existing recursive Taser. Keep the recovered effect for Stage 2.
-			var taser_recursivo := get_node_or_null("../TaserRecursivo")
-			if taser_recursivo != null:
-				taser_recursivo.disparar()
+			_atacar_taser(get_nivel_arma("taser"))
 
 	if tiene_arma("garrafon"):
 		_cd_garrafon -= delta * cad
@@ -345,29 +343,25 @@ func _atacar_machete(nv: int) -> void:
 					_aplicar_dano_a_enemigo(en, dano, hacia_en.normalized() * 180.0)
 
 func _atacar_taser(nv: int) -> void:
-	var max_saltos: int = 2 + nv
-	var rango_salto: float = (175.0 + nv * 20.0) * mult_area
-	var dano_base: int = _calcular_dano_final(14 + (nv - 1) * 6)
-
-	var visitados: Array[Node2D] = []
+	var taser := get_node_or_null("../TaserRecursivo") as TaserRecursivo
+	if taser == null:
+		return
+	taser.max_targets = mini(TaserRecursivo.MAX_TARGETS, 2 + nv)
+	taser.alcance_salto = (175.0 + nv * 20.0) * mult_area
+	taser.alcance_inicial = taser.alcance_salto * 1.35
+	taser.dano = _calcular_dano_final(14 + (nv - 1) * 6)
 	var origen: Vector2 = global_position
-	var actual: Node2D = _buscar_enemigo_cercano(rango_salto * 1.35, visitados)
-
-	while actual != null and visitados.size() < max_saltos:
-		visitados.append(actual)
-		var dano_salto: int = max(1, int(round(float(dano_base) * pow(0.82, float(visitados.size() - 1)))))
-		var emp: Vector2 = origen.direction_to(actual.global_position) * 90.0
-		_aplicar_dano_a_enemigo(actual, dano_salto, emp)
-
+	for objetivo in taser.disparar(0.82):
+		if not is_instance_valid(objetivo):
+			continue
+		var destino: Vector2 = objetivo.global_position
 		var spr_chispa := _crear_sprite_tira("anim_taser.png", 1.0 * mult_area)
 		if spr_chispa != null:
-			spr_chispa.global_position = actual.global_position
-			spr_chispa.rotation = origen.angle_to_point(actual.global_position)
 			get_parent().add_child(spr_chispa)
+			spr_chispa.global_position = destino
+			spr_chispa.rotation = origen.angle_to_point(destino)
 			_reproducir_tira_una_vez(spr_chispa)
-
-		origen = actual.global_position
-		actual = _buscar_enemigo_cercano_desde(origen, rango_salto, visitados)
+		origen = destino
 
 func _atacar_garrafon(nv: int) -> void:
 	var radio: float = (145.0 + float(nv) * 24.0) * mult_area
@@ -412,6 +406,9 @@ func _atacar_cana_rica(nv: int) -> void:
 	var elapsed: float = 0.0
 
 	while elapsed < tiempo_vuelo and is_instance_valid(botella):
+		if get_tree().paused:
+			await get_tree().process_frame
+			continue
 		var dt: float = get_process_delta_time()
 		elapsed += dt
 		var t: float = clampf(elapsed / tiempo_vuelo, 0.0, 1.0)
@@ -469,6 +466,9 @@ func _mover_piedra_resortera(piedra: Sprite2D, dir: Vector2, dano: int, vel: flo
 	var transcurrido: float = 0.0
 
 	while transcurrido < duracion and is_instance_valid(piedra):
+		if get_tree().paused:
+			await get_tree().process_frame
+			continue
 		var dt: float = get_process_delta_time()
 		transcurrido += dt
 		piedra.global_position += dir * vel * dt
@@ -495,6 +495,10 @@ func _actualizar_capiruchos(delta: float) -> void:
 
 	if not tiene_arma("capirucho"):
 		_pivote_capirucho.visible = false
+		for entrada in _nodos_capirucho:
+			entrada["sprite"].queue_free()
+		_nodos_capirucho.clear()
+		_contactos_capirucho.clear()
 		return
 
 	_pivote_capirucho.visible = true
@@ -517,6 +521,7 @@ func _actualizar_capiruchos(delta: float) -> void:
 	_angulo_capirucho += delta * (2.6 + nv * 0.25) * clampf(mult_cadencia, 0.8, 1.6)
 	var radio_orbita: float = (84.0 + nv * 6.0) * mult_area
 	var dano_cap: int = _calcular_dano_final(12 + (nv - 1) * 5)
+	var contactos: Dictionary = {}
 
 	for i in range(_nodos_capirucho.size()):
 		var entry: Dictionary = _nodos_capirucho[i]
@@ -533,12 +538,16 @@ func _actualizar_capiruchos(delta: float) -> void:
 		_avanzar_tira_en_loop(spr, acum_arr, delta, 11.0)
 		entry["acum"] = float(acum_arr[0])
 
-		var mundo_pos: Vector2 = global_position + pos_orb
+		var mundo_pos: Vector2 = spr.global_position
 		for nodo in get_tree().get_nodes_in_group("enemigo"):
 			if nodo is Node2D and is_instance_valid(nodo):
 				var en := nodo as Node2D
 				if mundo_pos.distance_to(en.global_position) <= (28.0 * mult_area):
-					_aplicar_dano_a_enemigo(en, dano_cap, pos_orb.normalized() * 110.0)
+					var id := en.get_instance_id()
+					if not contactos.has(id) and not _contactos_capirucho.has(id):
+						_aplicar_dano_a_enemigo(en, dano_cap, pos_orb.normalized() * 110.0)
+					contactos[id] = true
+	_contactos_capirucho = contactos
 
 func _calcular_dano_final(dano_base: int) -> int:
 	var total: float = float(dano_base) * mult_dano
@@ -616,11 +625,14 @@ func _abrir_mejora_pendiente() -> void:
 	if menu.has_method("abrir_mejoras"):
 		menu.abrir_mejoras(self)
 	else:
-		menu.abrir(recarga_escopeta > 0.5)
+		menu.abrir(recarga_escopeta > 0.35)
 	_establecer_pausa_mejora(true)
 
 func _on_mejora_seleccionada(tipo: String) -> void:
-	if elecciones_pendientes <= 0 or not aplicar_mejora(tipo):
+	if derrotado or elecciones_pendientes <= 0:
+		return
+	if not aplicar_mejora(tipo):
+		_abrir_mejora_pendiente()
 		return
 	elecciones_pendientes -= 1
 	_confirmaciones_mejora += 1
@@ -632,7 +644,7 @@ func _on_mejora_seleccionada(tipo: String) -> void:
 		if menu.has_method("abrir_mejoras"):
 			menu.abrir_mejoras(self)
 		else:
-			menu.abrir(recarga_escopeta > 0.5)
+			menu.abrir(recarga_escopeta > 0.35)
 	else:
 		menu.hide()
 		_establecer_pausa_mejora(false)
@@ -659,17 +671,26 @@ func aplicar_mejora(tipo: String) -> bool:
 	var armas_validas := ["machete", "taser", "garrafon", "cana_rica", "resortera", "capirucho"]
 	var pasivos_validos := ["cafe_cargado", "botas_rapidas", "guantes_box", "lente_mira", "iman_chafa", "gorra_visera", "chaleco_carton", "soda_energetica", "pan_dulce"]
 
-	if tipo == "recarga" and recarga_escopeta <= 0.5:
+	var es_recarga := tipo == "recarga" or tipo == "escopeta_recarga"
+	if es_recarga and recarga_escopeta <= 0.35:
 		ultimo_mensaje_build = "Recarga ya está en el mínimo"
+		actualizar_hud_build()
+		return false
+
+	if armas_validas.has(tipo):
+		if int(niveles_armas.get(tipo, 0)) >= 8 or (not armas_equipadas.has(tipo) and armas_equipadas.size() >= LIMITE_ARMAS_EXTRA):
+			return false
+	elif pasivos_validos.has(tipo):
+		if int(niveles_pasivos.get(tipo, 0)) >= 5 or (not pasivos_equipados.has(tipo) and pasivos_equipados.size() >= LIMITE_PASIVOS):
+			return false
+	elif not es_recarga and tipo not in ["dano", "escopeta_dano", "velocidad"]:
+		ultimo_mensaje_build = "Mejora desconocida: " + tipo
 		actualizar_hud_build()
 		return false
 
 	historial_build.push(obtener_build())
 
 	if armas_validas.has(tipo):
-		if not armas_equipadas.has(tipo) and armas_equipadas.size() >= LIMITE_ARMAS_EXTRA:
-			historial_build.pop()
-			return false
 		if not armas_equipadas.has(tipo):
 			armas_equipadas.append(tipo)
 			niveles_armas[tipo] = 1
@@ -678,9 +699,6 @@ func aplicar_mejora(tipo: String) -> bool:
 		ultimo_mensaje_build = "Arma equipada: %s (NV %d)" % [tipo, niveles_armas[tipo]]
 
 	elif pasivos_validos.has(tipo):
-		if not pasivos_equipados.has(tipo) and pasivos_equipados.size() >= LIMITE_PASIVOS:
-			historial_build.pop()
-			return false
 		if not pasivos_equipados.has(tipo):
 			pasivos_equipados.append(tipo)
 			niveles_pasivos[tipo] = 1
@@ -702,13 +720,9 @@ func aplicar_mejora(tipo: String) -> bool:
 		speed *= 1.2
 		ultimo_mensaje_build = "Mejora aplicada: velocidad +20%"
 
-	else:
-		historial_build.pop()
-		ultimo_mensaje_build = "Mejora desconocida: " + tipo
-		actualizar_hud_build()
-		return false
-
 	_recalcular_estadisticas_pasivos()
+	if tipo == "pan_dulce":
+		curar(10)
 	var mundo = get_parent()
 	if mundo != null and "estado" in mundo and mundo.estado != null:
 		mundo.estado.jugador["build"] = obtener_build()
@@ -726,6 +740,7 @@ func _recalcular_estadisticas_pasivos() -> void:
 	mult_critico = 1.5
 	regeneracion_vida = 0.0
 	armadura_plana = 0
+	vida_maxima = 100
 
 	for p in pasivos_equipados:
 		var nv: int = int(niveles_pasivos.get(p, 1))
@@ -752,7 +767,9 @@ func _recalcular_estadisticas_pasivos() -> void:
 			"pan_dulce":
 				regeneracion_vida += 0.8 * nv
 				vida_maxima = 100 + (10 * nv)
-				vida = mini(vida_maxima, vida + 10)
+	vida = mini(vida, vida_maxima)
+	if regeneracion_vida == 0.0:
+		_regen_acum = 0.0
 
 	if has_node("TimerEscopeta"):
 		$TimerEscopeta.wait_time = maxf(0.25, recarga_escopeta * mult_recarga)
@@ -774,6 +791,8 @@ func deshacer_ultima_mejora() -> bool:
 		armas_equipadas.assign(previo["armas_equipadas"])
 	if previo.has("niveles_armas"):
 		niveles_armas = previo["niveles_armas"].duplicate(true)
+	if not tiene_arma("taser"):
+		_cd_taser = 0.0
 	if previo.has("pasivos_equipados"):
 		pasivos_equipados.assign(previo["pasivos_equipados"])
 	if previo.has("niveles_pasivos"):

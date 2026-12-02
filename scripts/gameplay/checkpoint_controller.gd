@@ -39,10 +39,16 @@ func activar_derrota() -> void:
 	var arboles = get_parent().get_node_or_null("HUD/PanelArboles")
 	if arboles != null and arboles.visible:
 		arboles._cerrar()
+	var menu = get_parent().get_node_or_null("MenuNivel")
+	if menu != null:
+		menu.hide()
+	var ranking = get_parent().get_node_or_null("Ranking")
+	if ranking != null:
+		ranking.registrar_partida_normal()
 	get_tree().paused = true
 	var panel = get_parent().get_node_or_null("HUD/PanelDerrota")
 	if panel:
-		panel.show()
+		panel.mostrar_game_over()
 		panel.get_node("Reiniciar").grab_focus()
 	_actualizar_estado("DERROTA")
 
