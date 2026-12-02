@@ -186,6 +186,13 @@ func _generar_opciones(jugador: Node, permitir_recarga: bool) -> void:
 			candidatas.append(copia_e)
 
 	candidatas.shuffle()
+	# Restar las elecciones pendientes también reconoce la primera si se ganan varios niveles juntos.
+	if jugador != null and "nivel_actual" in jugador and "elecciones_pendientes" in jugador \
+			and jugador.elecciones_pendientes > 0 and jugador.nivel_actual - jugador.elecciones_pendientes == 1 \
+			and not armas_eq.has("taser"):
+		var indice_taser := candidatas.find_custom(func(opcion): return opcion["id"] == "taser")
+		if indice_taser >= 0:
+			candidatas.push_front(candidatas.pop_at(indice_taser))
 	for i in range(mini(3, candidatas.size())):
 		opciones_actuales.append(candidatas[i])
 

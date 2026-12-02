@@ -193,8 +193,8 @@ func _run() -> void:
 	var tecla := InputEventKey.new()
 	tecla.keycode = KEY_K
 	tecla.pressed = true
-	ranking._unhandled_input(tecla)
-	verificar("K abre ranking", ranking.panel_ranking.visible)
+	ranking._input(tecla)
+	verificar("K no abre ranking sobre derrota", not ranking.panel_ranking.visible and paused)
 	tecla.keycode = KEY_R
 	mundo.get_node("CheckpointController")._unhandled_input(tecla)
 	await scene_changed
