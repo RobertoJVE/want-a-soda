@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 const WorldScene = preload("res://mundo.tscn")
 const EnemyScene = preload("res://enemigo(gordo_bolito).tscn")
@@ -7,7 +7,7 @@ var _passed := 0
 var _failed := 0
 
 func _init() -> void:
-	preload("res://tests/datos_prueba.gd").aislar()
+	aislar()
 	call_deferred("_run")
 
 func _run() -> void:

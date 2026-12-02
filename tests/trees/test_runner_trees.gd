@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 const MissionTreeScript = preload("res://scripts/algorithms/mission_tree.gd")
 const MissionControllerScript = preload("res://scripts/gameplay/mission_controller.gd")
@@ -10,7 +10,7 @@ var passed := 0
 var failed := 0
 
 func _init() -> void:
-	preload("res://tests/datos_prueba.gd").aislar()
+	aislar()
 	call_deferred("_run")
 
 func _assert(nombre: String, bien: bool) -> void:

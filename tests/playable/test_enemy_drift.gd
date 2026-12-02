@@ -1,9 +1,9 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 const WorldScene = preload("res://mundo.tscn")
 
 func _init() -> void:
-	preload("res://tests/datos_prueba.gd").aislar()
+	aislar()
 	create_timer(30.0, true).timeout.connect(func():
 		push_error("FAIL: timeout en prueba de separación")
 		quit(1)
