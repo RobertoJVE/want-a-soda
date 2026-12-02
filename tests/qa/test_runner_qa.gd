@@ -395,13 +395,27 @@ func _clic_mouse(pos: Vector2, presionado: bool, doble := false) -> void:
 	evento.button_mask = MOUSE_BUTTON_MASK_LEFT if presionado else 0
 	root.push_input(evento, true)
 
+# La guarda del menú mide tiempo real (Time.get_ticks_msec). create_timer no sirve aquí:
+# en headless, con audio sonando (autoload de música), avanza más rápido que el reloj real.
+# Se esperan frames hasta pasar la guarda + 100 ms reales, con tope para no colgarse.
+const TOPE_FRAMES_GUARDA := 200000
+
+func _esperar_fin_guarda(menu) -> void:
+	var limite: int = menu.GUARDA_CLIC_MS + 100
+	for i in range(TOPE_FRAMES_GUARDA):
+		if Time.get_ticks_msec() - menu._abierto_en_ms > limite:
+			return
+		await process_frame
+	push_error("#4 la espera de la guarda llegó al tope de %d frames" % TOPE_FRAMES_GUARDA)
+
 func _probar_doble_clic_menu_nivel() -> void:
 	var mundo = await _cargar_mundo_completo()
 	var jugador = mundo.get_node("Jugador(Amado Neftali)")
 	var menu = mundo.get_node("MenuNivel")
 	jugador.elecciones_pendientes = 2
 	jugador._abrir_mejora_pendiente()
-	await create_timer(0.45, true).timeout # el jugador mira las opciones antes de hacer clic
+	# El jugador mira las opciones antes de hacer clic.
+	await _esperar_fin_guarda(menu)
 	var pos: Vector2 = menu.get_node("VBoxContainer/Boton1").get_global_rect().get_center()
 	var movimiento := InputEventMouseMotion.new()
 	movimiento.position = pos
@@ -425,8 +439,8 @@ func _probar_doble_clic_menu_nivel() -> void:
 		elegidas == 1 and jugador.elecciones_pendientes == 1)
 	_assert("#4 tras el doble clic el menú sigue abierto para la segunda elección", menu.visible and paused)
 
-	# Pasado el tiempo de guarda, un clic normal sí elige.
-	await create_timer(0.45, true).timeout
+	# Pasado el tiempo de guarda (del menú reabierto), un clic normal sí elige.
+	await _esperar_fin_guarda(menu)
 	_clic_mouse(pos, true)
 	await process_frame
 	_clic_mouse(pos, false)
