@@ -73,6 +73,8 @@ var _label_tabla: Label
 var _label_controles_final: Label
 var _ranking: RankingHappyHour
 var _puesto_guardado := 0
+## Último resultado al guardar en el ranking (RankingHappyHour.Resultado), -1 si no se intentó.
+var ultimo_resultado_ranking := -1
 ## Ruta del ranking; las pruebas la cambian para no tocar el ranking real.
 var ruta_ranking := RankingHappyHourScript.RUTA_POR_DEFECTO
 
@@ -366,9 +368,20 @@ func _on_nombre_enviado(texto: String) -> void:
 		_pulso(_label_error_nombre, 1.2)
 		_entrada_nombre.grab_focus()
 		return
-	_puesto_guardado = _ranking.agregar(texto, puntaje, bajas)
+	var resultado: Dictionary = _ranking.agregar(texto, puntaje, bajas)
+	_puesto_guardado = int(resultado["puesto"])
 	_cerrar_entrada_nombre()
-	_label_pedir_nombre.text = "¡Guardado! Puesto #%d de %d" % [_puesto_guardado, _ranking.entradas.size()]
+	match int(resultado["resultado"]):
+		RankingHappyHourScript.Resultado.GUARDADO:
+			_label_pedir_nombre.text = "¡Guardado! Puesto #%d de %d" % [_puesto_guardado, _ranking.entradas.size()]
+			_label_pedir_nombre.label_settings.font_color = Color(1.0, 0.85, 0.2)
+		RankingHappyHourScript.Resultado.FUERA_DE_TABLA:
+			_label_pedir_nombre.text = "%d pts no entra en el top %d: no se guardó" % [puntaje, RankingHappyHourScript.MAXIMO_ENTRADAS]
+			_label_pedir_nombre.label_settings.font_color = Color(1.0, 0.65, 0.3)
+		_:
+			_label_pedir_nombre.text = "No se pudo guardar el ranking (error al escribir el archivo)"
+			_label_pedir_nombre.label_settings.font_color = Color(1.0, 0.4, 0.4)
+	ultimo_resultado_ranking = int(resultado["resultado"])
 	_label_pedir_nombre.show()
 	_mostrar_tabla()
 

@@ -10,8 +10,12 @@ const SCRIPT_RANKING := "res://visualizador_grafo_ranking.gd"
 const LARGO_MAXIMO_NOMBRE := 12
 const MAXIMO_ENTRADAS := 50
 
+## Resultado de agregar(): qué pasó realmente con la partida.
+enum Resultado { GUARDADO, FUERA_DE_TABLA, ERROR_AL_GUARDAR, NOMBRE_INVALIDO }
+
 var ruta: String
 var entradas: Array[Dictionary] = []
+var _contador_ids := 0
 
 func _init(ruta_archivo: String = RUTA_POR_DEFECTO) -> void:
 	ruta = ruta_archivo
@@ -39,12 +43,19 @@ static func limpiar_nombre(texto: String) -> String:
 	espacios.compile(" {2,}")
 	return espacios.sub(texto.strip_edges(), " ", true)
 
-## Agrega la partida, ordena con QuickSort y devuelve el puesto (1 = primero).
-## Los empates comparten puesto. Devuelve 0 si el nombre no es válido.
-func agregar(nombre: String, puntaje: int, bajas: int) -> int:
+## Agrega la partida, ordena con QuickSort, recorta al top 50 y guarda.
+## Devuelve {"resultado": Resultado, "puesto": int}. El puesto (1 = primero, los
+## empates lo comparten) solo vale con GUARDADO; en los demás casos es 0.
+## Si la partida no entra al top 50 o falla la escritura, el ranking en memoria
+## queda como estaba (igual que el archivo).
+func agregar(nombre: String, puntaje: int, bajas: int) -> Dictionary:
 	if not validar_nombre(nombre).is_empty():
-		return 0
+		return {"resultado": Resultado.NOMBRE_INVALIDO, "puesto": 0}
+	var antes := entradas.duplicate(true)
+	_contador_ids += 1
+	var id := "%d-%d" % [Time.get_ticks_usec(), _contador_ids]
 	entradas.append({
+		"id": id,
 		"nombre": limpiar_nombre(nombre),
 		"puntaje": maxi(0, puntaje),
 		"bajas": maxi(0, bajas),
@@ -53,8 +64,13 @@ func agregar(nombre: String, puntaje: int, bajas: int) -> int:
 	entradas = ordenar(entradas)
 	if entradas.size() > MAXIMO_ENTRADAS:
 		entradas.resize(MAXIMO_ENTRADAS)
-	guardar()
-	return puesto_de(puntaje)
+	if not entradas.any(func(e): return e.get("id", "") == id):
+		entradas = antes
+		return {"resultado": Resultado.FUERA_DE_TABLA, "puesto": 0}
+	if not guardar():
+		entradas = antes
+		return {"resultado": Resultado.ERROR_AL_GUARDAR, "puesto": 0}
+	return {"resultado": Resultado.GUARDADO, "puesto": puesto_de(maxi(0, puntaje))}
 
 ## Puesto de un puntaje con búsqueda binaria. Si hay empates, el primero de ellos.
 ## Devuelve 0 si el puntaje no está en el ranking.
@@ -116,15 +132,19 @@ func cargar() -> void:
 				"puntaje": int(item["puntaje"]),
 				"bajas": int(item.get("bajas", 0)),
 				"fecha": str(item.get("fecha", "")),
+				"id": str(item.get("id", "")),
 			})
 	entradas = ordenar(entradas)
 
-func guardar() -> void:
+## Devuelve false si no se pudo escribir el archivo.
+func guardar() -> bool:
 	var archivo := FileAccess.open(ruta, FileAccess.WRITE)
 	if archivo == null:
-		return
-	archivo.store_string(JSON.stringify(entradas))
+		return false
+	var escrito := archivo.store_string(JSON.stringify(entradas))
+	var sin_error := archivo.get_error() == OK
 	archivo.close()
+	return escrito and sin_error
 
 func borrar_archivo() -> void:
 	if FileAccess.file_exists(ruta):

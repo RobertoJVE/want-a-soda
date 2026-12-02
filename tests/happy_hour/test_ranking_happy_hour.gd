@@ -39,11 +39,12 @@ func _probar_ranking() -> void:
 	var ranking := RankingHappyHourScript.new(RUTA_PRUEBA)
 	ranking.borrar_archivo()
 	_assert("ranking vacío no encuentra puntajes", ranking.puesto_de(100) == 0 and ranking.top(5).is_empty())
-	_assert("nombre inválido no se guarda", ranking.agregar("", 500, 3) == 0 and ranking.entradas.is_empty())
-	_assert("primer puntaje queda en el puesto 1", ranking.agregar("Ana", 300, 10) == 1)
-	_assert("puntaje mayor pasa al puesto 1", ranking.agregar("Beto", 900, 40) == 1)
-	_assert("puntaje menor queda al final", ranking.agregar("Caro", 100, 2) == 3)
-	_assert("empate comparte puesto", ranking.agregar("Dani", 300, 9) == 2 and ranking.puesto_de(300) == 2)
+	var invalido: Dictionary = ranking.agregar("", 500, 3)
+	_assert("nombre inválido no se guarda", invalido["resultado"] == RankingHappyHourScript.Resultado.NOMBRE_INVALIDO and ranking.entradas.is_empty())
+	_assert("primer puntaje queda en el puesto 1", _puesto(ranking.agregar("Ana", 300, 10)) == 1)
+	_assert("puntaje mayor pasa al puesto 1", _puesto(ranking.agregar("Beto", 900, 40)) == 1)
+	_assert("puntaje menor queda al final", _puesto(ranking.agregar("Caro", 100, 2)) == 3)
+	_assert("empate comparte puesto", _puesto(ranking.agregar("Dani", 300, 9)) == 2 and ranking.puesto_de(300) == 2)
 	var puntajes: Array[int] = []
 	for e in ranking.entradas:
 		puntajes.append(int(e["puntaje"]))
@@ -54,6 +55,33 @@ func _probar_ranking() -> void:
 	_assert("el ranking se guarda y se vuelve a cargar ordenado", recargado.entradas.size() == 4 and int(recargado.entradas[0]["puntaje"]) == 900)
 	_assert("top respeta la cantidad pedida", recargado.top(2).size() == 2 and recargado.top(10).size() == 4)
 	ranking.borrar_archivo()
+	_probar_resultados_de_guardado()
+
+func _probar_resultados_de_guardado() -> void:
+	var R := RankingHappyHourScript.Resultado
+	# Fuera del top 50: no se guarda y el ranking queda igual (memoria y archivo).
+	var ranking := RankingHappyHourScript.new(RUTA_PRUEBA)
+	ranking.borrar_archivo()
+	for i in range(RankingHappyHourScript.MAXIMO_ENTRADAS):
+		ranking.agregar("Jugador%d" % i, 1000 + i, 1)
+	var bajo: Dictionary = ranking.agregar("Bajito", 5, 0)
+	_assert("puntaje fuera del top 50 devuelve FUERA_DE_TABLA", bajo["resultado"] == R.FUERA_DE_TABLA and bajo["puesto"] == 0)
+	_assert("fuera de la tabla no cambia el ranking", ranking.entradas.size() == 50 and not ranking.entradas.any(func(e): return e["nombre"] == "Bajito"))
+	_assert("fuera de la tabla no cambia el archivo", RankingHappyHourScript.new(RUTA_PRUEBA).entradas.size() == 50)
+	var empate: Dictionary = ranking.agregar("Empate", int(ranking.entradas[49]["puntaje"]), 0)
+	_assert("empate con el último del top 50 queda fuera (el anterior conserva su lugar)", empate["resultado"] == R.FUERA_DE_TABLA)
+	var alto: Dictionary = ranking.agregar("Campeón", 99999, 0)
+	_assert("un puntaje alto entra aunque la tabla esté llena", alto["resultado"] == R.GUARDADO and alto["puesto"] == 1 and ranking.entradas.size() == 50)
+	ranking.borrar_archivo()
+
+	# Error al escribir: no se reporta como guardado y la memoria no cambia.
+	var roto := RankingHappyHourScript.new("user://carpeta_que_no_existe/ranking.json")
+	var fallo: Dictionary = roto.agregar("Carlos", 500, 3)
+	_assert("si no se puede escribir devuelve ERROR_AL_GUARDAR", fallo["resultado"] == R.ERROR_AL_GUARDAR and fallo["puesto"] == 0)
+	_assert("tras el error el ranking en memoria queda igual", roto.entradas.is_empty())
+
+func _puesto(resultado: Dictionary) -> int:
+	return int(resultado["puesto"]) if resultado["resultado"] == RankingHappyHourScript.Resultado.GUARDADO else -1
 
 func _probar_pantalla_final() -> void:
 	RankingHappyHourScript.new(RUTA_PRUEBA).borrar_archivo()
@@ -88,6 +116,7 @@ func _probar_pantalla_final() -> void:
 	_tecla(KEY_ENTER)
 	await process_frame
 	_assert("nombre válido se guarda en el puesto 1", hh._puesto_guardado == 1 and not hh._entrada_nombre.visible)
+	_assert("la pantalla dice ¡Guardado! solo si se guardó", hh._label_pedir_nombre.text.begins_with("¡Guardado!") and hh.ultimo_resultado_ranking == RankingHappyHourScript.Resultado.GUARDADO)
 	_assert("la tabla muestra la partida guardada", hh._label_tabla.text.contains("Carlos") and hh._label_tabla.text.contains("777"))
 	_assert("después de guardar se ofrecen R y M", hh._label_controles_final.text.contains("R"))
 	var guardado := RankingHappyHourScript.new(RUTA_PRUEBA)
@@ -102,10 +131,36 @@ func _probar_pantalla_final() -> void:
 	hh2.ruta_ranking = RUTA_PRUEBA
 	hh2._terminar("Prueba 2")
 	await process_frame
+	await _probar_mensajes_pantalla()
+	var guardadas_antes := RankingHappyHourScript.new(RUTA_PRUEBA).entradas.size()
 	_tecla(KEY_ESCAPE)
 	await process_frame
-	_assert("Esc omite el ranking sin salir de la escena", not hh2._entrada_nombre.visible and current_scene.get_node_or_null("HappyHour") == hh2 and RankingHappyHourScript.new(RUTA_PRUEBA).entradas.size() == 1)
+	_assert("Esc omite el ranking sin salir de la escena", not hh2._entrada_nombre.visible and current_scene.get_node_or_null("HappyHour") == hh2 and RankingHappyHourScript.new(RUTA_PRUEBA).entradas.size() == guardadas_antes)
 	paused = false
+
+## La pantalla distingue los tres casos: guardado, fuera de la tabla y error.
+func _probar_mensajes_pantalla() -> void:
+	var hh = current_scene.get_node("HappyHour")
+	# Fuera de la tabla.
+	var lleno := RankingHappyHourScript.new(RUTA_PRUEBA)
+	lleno.borrar_archivo()
+	for i in range(RankingHappyHourScript.MAXIMO_ENTRADAS):
+		lleno.agregar("Top%d" % i, 5000 + i, 1)
+	hh._pedir_nombre()
+	hh.puntaje = 10
+	hh._on_nombre_enviado("Carlos")
+	_assert("pantalla: fuera del top 50 no dice ¡Guardado!", not hh._label_pedir_nombre.text.contains("Guardado") and hh._label_pedir_nombre.text.contains("no se guardó") and hh.ultimo_resultado_ranking == RankingHappyHourScript.Resultado.FUERA_DE_TABLA)
+	# Error al escribir.
+	hh.ruta_ranking = "user://carpeta_que_no_existe/ranking.json"
+	hh._pedir_nombre()
+	hh.puntaje = 900
+	hh._on_nombre_enviado("Carlos")
+	_assert("pantalla: error al escribir no dice ¡Guardado!", not hh._label_pedir_nombre.text.contains("Guardado") and hh._label_pedir_nombre.text.contains("No se pudo guardar") and hh.ultimo_resultado_ranking == RankingHappyHourScript.Resultado.ERROR_AL_GUARDAR)
+	hh.ruta_ranking = RUTA_PRUEBA
+	lleno.borrar_archivo()
+	# Volver a la caja de nombre para la prueba de Esc.
+	hh._pedir_nombre()
+	await process_frame
 
 func _tecla(codigo: int) -> void:
 	for presionada in [true, false]:
