@@ -16,6 +16,8 @@ const RUTA_RECORD := "user://happy_hour.cfg"
 @export var mult_dano_enemigos: float = 2.0
 @export var mult_velocidad_enemigos: float = 1.15
 @export var segundos_entre_oleadas: float = 2.5
+## En 1 minuto no hay tiempo para menús: al subir de nivel se elige una mejora al azar.
+@export var mejora_automatica := true
 
 const PUNTOS_BAJA := 10
 const PUNTOS_MONEDA := 5
@@ -48,10 +50,15 @@ var _label_reloj: Label
 var _label_puntaje: Label
 var _label_combo: Label
 var _label_record: Label
+var _label_aviso: Label
+var _tween_aviso: Tween
 var _panel_final: ColorRect
 var _label_final: Label
 
 func _ready() -> void:
+	# Corre aun en pausa para poder cerrar el menú de mejora por su cuenta;
+	# el reloj se respeta manualmente (ver _process).
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	tiempo_restante = duracion_s
 	record = _cargar_record()
 	_mundo = get_parent()
@@ -93,6 +100,10 @@ func _process(delta: float) -> void:
 		# Si alguien quita la pausa (P) con la partida cerrada, se vuelve a pausar.
 		get_tree().paused = true
 		return
+	if _elegir_mejora_automatica():
+		return
+	if get_tree().paused:
+		return # Pausa con P: el reloj se detiene.
 	tiempo_restante = maxf(0.0, tiempo_restante - delta)
 	_tiempo_desde_baja += delta
 	if racha > 0 and _tiempo_desde_baja > VENTANA_COMBO_S:
@@ -105,6 +116,31 @@ func _process(delta: float) -> void:
 	_actualizar_hud(delta)
 	if tiempo_restante <= 0.0:
 		_terminar("¡Se acabó el Happy Hour!")
+
+func _elegir_mejora_automatica() -> bool:
+	if not mejora_automatica or _mundo == null:
+		return false
+	var menu = _mundo.get_node_or_null("MenuNivel")
+	if menu == null or not menu.visible or not menu.has_method("seleccionar_mejora"):
+		return false
+	var nombre := ""
+	if "opciones_actuales" in menu and not menu.opciones_actuales.is_empty():
+		nombre = str(menu.opciones_actuales[0].get("nombre", ""))
+	# Las opciones del menú ya vienen barajadas: la primera es una mejora al azar.
+	if menu.seleccionar_mejora(0):
+		_mostrar_aviso("¡MEJORA! " + nombre)
+		return true
+	return false
+
+func _mostrar_aviso(texto: String) -> void:
+	_label_aviso.text = texto
+	_label_aviso.modulate.a = 1.0
+	_pulso(_label_aviso, 1.3)
+	if _tween_aviso != null and _tween_aviso.is_valid():
+		_tween_aviso.kill()
+	_tween_aviso = _label_aviso.create_tween()
+	_tween_aviso.tween_interval(1.2)
+	_tween_aviso.tween_property(_label_aviso, "modulate:a", 0.0, 0.5)
 
 # --- Oleadas: más enemigos, más seguido, sin esperar a limpiar la pantalla ---
 func _programar_oleada() -> void:
@@ -272,6 +308,15 @@ func _crear_hud() -> void:
 	titulo.offset_bottom = 174
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+	_label_aviso = _crear_label(30, Color(0.4, 1.0, 1.0))
+	_label_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_label_aviso.offset_left = -400
+	_label_aviso.offset_right = 400
+	_label_aviso.offset_top = 180
+	_label_aviso.offset_bottom = 220
+	_label_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label_aviso.modulate.a = 0.0
+
 	_panel_final = ColorRect.new()
 	_panel_final.color = Color(0.05, 0.02, 0.1, 0.85)
 	_panel_final.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -316,6 +361,9 @@ func _pulso(control: Control, escala: float) -> void:
 	if control == null:
 		return
 	control.pivot_offset = control.size / 2.0
+	# Los textos alineados a la derecha crecen hacia adentro de la pantalla.
+	if control is Label and control.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+		control.pivot_offset.x = control.size.x
 	control.scale = Vector2(escala, escala)
 	var tween := control.create_tween()
 	tween.tween_property(control, "scale", Vector2.ONE, 0.18)
