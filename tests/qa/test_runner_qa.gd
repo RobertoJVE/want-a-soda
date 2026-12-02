@@ -5,6 +5,8 @@ extends SceneTree
 #   quedan marcas de conflicto de git. Protege merges grandes como la integración de Guille.
 # - Ruta táctica hacia el paquete (#1) y posición del paquete (#3), usando mundo.gd sin el
 #   resto de la escena (sin jugador ni mapa) y con obstáculos puestos a mano.
+# - Bug #5: el bonus de 5 paquetes de cigarros no sube a Amado más allá de NIVEL_MAXIMO,
+#   pero el paquete se recoge igual (misión y diccionario EstadoMundo).
 #
 # Los scripts se cargan con load() y no con preload(): si mundo.gd no compila, preload
 # rompería todo el runner antes de empezar; así la prueba de integridad lo reporta.
@@ -55,6 +57,9 @@ func _run() -> void:
 		mundo.queue_free()
 	else:
 		push_error("Se saltan las pruebas #1 y #3: mundo.gd no carga.")
+
+	if mundo_gd_ok:
+		await _probar_cigarros_nivel_maximo()
 
 	print("QA: %d PASAN, %d FALLAN" % [_pasan, _fallos.size()])
 	quit(0 if _fallos.is_empty() else 1)
@@ -193,3 +198,47 @@ func _probar_paquete_nunca_dentro_de_vehiculo(mundo) -> void:
 	tramo_0.free()
 	tramo_1.free()
 	mundo.obstaculos_rect.clear()
+
+# --- Bug #5: paquete de cigarros y NIVEL_MAXIMO ---
+
+# Carga mundo.tscn completo como escena actual y espera dos frames (lo que se agrega
+# diferido en los _ready ya está en el árbol).
+func _cargar_mundo_completo() -> Node:
+	var mundo = load(RUTA_MUNDO_TSCN).instantiate()
+	root.add_child(mundo)
+	current_scene = mundo
+	await process_frame
+	await process_frame
+	return mundo
+
+func _probar_cigarros_nivel_maximo() -> void:
+	var mundo = await _cargar_mundo_completo()
+	var jugador = mundo.get_node("Jugador(Amado Neftali)")
+	var misiones = mundo.get_node("MissionController")
+	var maximo: int = jugador.NIVEL_MAXIMO
+
+	# Nivel máximo: el 5.º paquete no sube de nivel ni deja elecciones pendientes.
+	jugador.nivel_actual = maximo
+	jugador.elecciones_pendientes = 0
+	mundo.cigarros_recogidos = 4
+	var id_paquete: String = mundo.id_paquete_actual
+	var progreso_antes: int = misiones.progreso["cigarros"]
+	mundo._recoger_paquete_cigarros()
+	_assert("#5 en nivel %d el bonus de cigarros no pasa del máximo (nivel %d)" % [maximo, jugador.nivel_actual],
+		jugador.nivel_actual == maximo)
+	_assert("#5 en nivel máximo el bonus no deja elecciones pendientes", jugador.elecciones_pendientes == 0)
+	_assert("#5 el paquete se cuenta igual", mundo.cigarros_recogidos == 5)
+	_assert("#5 el paquete cuenta para la misión", misiones.progreso["cigarros"] == progreso_antes + 1)
+	_assert("#5 el paquete sale del diccionario y aparece el siguiente",
+		not mundo.estado.zonas.has(id_paquete) and mundo.estado.zonas.has(mundo.id_paquete_actual)
+		and mundo.id_paquete_actual != id_paquete)
+
+	# Un nivel antes del máximo el bonus sí sube (llega justo al máximo).
+	jugador.nivel_actual = maximo - 1
+	mundo.cigarros_recogidos = 9
+	mundo._recoger_paquete_cigarros()
+	_assert("#5 en nivel %d el bonus sí sube al máximo" % (maximo - 1), jugador.nivel_actual == maximo)
+
+	paused = false
+	mundo.queue_free()
+	await process_frame
