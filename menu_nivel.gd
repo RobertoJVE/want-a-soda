@@ -135,8 +135,10 @@ var opciones_actuales: Array[Dictionary] = []
 # Con varias elecciones pendientes el menú se reabre en el mismo frame y Boton1 queda bajo
 # el cursor: el segundo clic de un doble clic elegía también en el menú nuevo. Se descartan
 # los clics de mouse de los primeros ms tras abrir (Time avanza aunque el juego esté en
-# pausa). Se filtra en _input, antes que la GUI, y solo el mouse: seleccionar_mejora() y
-# pressed.emit() (Happy Hour, pruebas) y el teclado no pasan por aquí.
+# pausa) y, siempre, los que Godot marca como double_click (un segundo clic lento, por
+# ejemplo a 400 ms, ya pasa la guarda de tiempo). Se filtra en _input, antes que la GUI, y
+# solo el mouse: seleccionar_mejora() y pressed.emit() (Happy Hour, pruebas) y el teclado
+# no pasan por aquí.
 const GUARDA_CLIC_MS := 350
 var _abierto_en_ms := -GUARDA_CLIC_MS
 
@@ -145,8 +147,9 @@ func _ready() -> void:
 	hide()
 
 func _input(event: InputEvent) -> void:
-	if visible and event is InputEventMouseButton and event.pressed \
-			and Time.get_ticks_msec() - _abierto_en_ms < GUARDA_CLIC_MS:
+	if not visible or not (event is InputEventMouseButton) or not event.pressed:
+		return
+	if event.double_click or Time.get_ticks_msec() - _abierto_en_ms < GUARDA_CLIC_MS:
 		get_viewport().set_input_as_handled()
 
 func abrir_mejoras(jugador: Node = null) -> void:
