@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://mundo.tscn" id="1_mundo"]
+[ext_resource type="Script" path="res://scripts/gameplay/modo_happy_hour.gd" id="2_happy"]
+
+[node name="Mundo" instance=ExtResource("1_mundo")]
+
+[node name="HappyHour" type="Node" parent="."]
+script = ExtResource("2_happy")

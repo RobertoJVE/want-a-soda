@@ -1,0 +1,62 @@
+[gd_scene format=3 uid="uid://dqu6xoghgssh7"]
+
+[ext_resource type="Script" uid="uid://bhde2hl5bhlmw" path="res://enemigo_marero_musculoso.gd" id="1_kte6t"]
+[ext_resource type="Texture2D" uid="uid://c2opxq34iqwv2" path="res://assets/maps/Gemini_Generated_Image_e6bhbce6bhbce6bh.png" id="2_st3n8"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_by24i"]
+radius = 59.333332
+height = 184.66666
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4wv8l"]
+atlas = ExtResource("2_st3n8")
+region = Rect2(0, 0, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mungv"]
+atlas = ExtResource("2_st3n8")
+region = Rect2(1024, 0, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_me7tg"]
+atlas = ExtResource("2_st3n8")
+region = Rect2(2048, 0, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fo3ps"]
+atlas = ExtResource("2_st3n8")
+region = Rect2(3072, 0, 1024, 1024)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_4wv8l"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4wv8l")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mungv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_me7tg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fo3ps")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 8.0
+}]
+
+[node name="EnemigoMareroMusculoso" type="CharacterBody2D" unique_id=1382882370 groups=["enemigo"]]
+scale = Vector2(0.6, 0.6)
+collision_layer = 4
+collision_mask = 5
+motion_mode = 1
+safe_margin = 0.001
+script = ExtResource("1_kte6t")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=932353041]
+position = Vector2(-11, 6)
+shape = SubResource("CapsuleShape2D_by24i")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1231446529]
+position = Vector2(-8.333334, -4.7683716e-07)
+scale = Vector2(0.19824219, 0.2096354)
+sprite_frames = SubResource("SpriteFrames_4wv8l")
+autoplay = "default"

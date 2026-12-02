@@ -11,12 +11,19 @@ config_version=5
 [application]
 
 config/name="Want a Soda? Amado y peligroso"
-run/main_scene="uid://c66cklv2a7wcm"
+run/main_scene="res://menu_principal.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Musica="*res://scripts/audio/musica.gd"
+MenuPausa="*res://scripts/ui/menu_pausa.gd"
+InventarioUI="*res://scripts/ui/inventario_ui.gd"
+
 [display]
 
+window/size/mode=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 

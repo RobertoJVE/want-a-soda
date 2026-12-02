@@ -7,10 +7,12 @@ extends ColorRect
 
 const BOTONES_DEMO_OCULTOS := ["Baja", "Recoger", "Lejos", "Retirar", "Atacar", "Esperar"]
 const AVISO_PAUSA := "Cierra F3 para reanudar"
+const TEXTO_CONTROLES_F3 := "PAUSA — F3 cerrar árboles | R reiniciar"
 
 var misiones: Node
 var _pausa_previa := false
 var _aviso := ""
+var _texto_controles_previo := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -47,11 +49,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _abrir() -> void:
 	var mundo = get_tree().current_scene
+	var victoria = mundo.get_node_or_null("PantallaVictoria")
+	if victoria != null and victoria.visible:
+		return
 	if mundo.get_node("MenuNivel").visible or mundo.get_node("HUD/PanelDerrota").visible:
 		return
 	_pausa_previa = get_tree().paused
 	get_tree().paused = true
 	_aviso = ""
+	# La línea inferior del HUD la escribe CheckpointController; F3 pausa sin pasar por él,
+	# así que el panel guarda ese texto, avisa la pausa y lo devuelve al cerrar.
+	var controles := _texto_controles()
+	if controles != null:
+		_texto_controles_previo = controles.text
+		controles.text = TEXTO_CONTROLES_F3
 	show()
 	$Scroll.scroll_vertical = 0
 	_actualizar(misiones.obtener_vista())
@@ -63,6 +74,12 @@ func _cerrar() -> void:
 	hide()
 	_aviso = ""
 	get_tree().paused = _pausa_previa
+	var controles := _texto_controles()
+	if controles != null and controles.text == TEXTO_CONTROLES_F3:
+		controles.text = _texto_controles_previo
+
+func _texto_controles() -> Label:
+	return get_parent().get_node_or_null("TextoControles") as Label
 
 func _intentar_bloqueada() -> void:
 	misiones.intentar_completar("derrotar_5_bolitos")
@@ -77,7 +94,7 @@ func _decision_enemigo_cercano() -> String:
 	var cercano: Node2D = null
 	var mejor := INF
 	for enemigo in get_tree().get_nodes_in_group("enemigo"):
-		if not is_instance_valid(enemigo) or enemigo.is_queued_for_deletion() or enemigo.ultima_decision.is_empty():
+		if not is_instance_valid(enemigo) or enemigo.is_queued_for_deletion() or not "ultima_decision" in enemigo or enemigo.ultima_decision.is_empty():
 			continue
 		var distancia: float = enemigo.global_position.distance_to(jugador.global_position)
 		if distancia < mejor:
