@@ -5,6 +5,8 @@ extends SceneTree
 #   quedan marcas de conflicto de git. Protege merges grandes como la integración de Guille.
 # - Ruta táctica hacia el paquete (#1) y posición del paquete (#3), usando mundo.gd sin el
 #   resto de la escena (sin jugador ni mapa) y con obstáculos puestos a mano.
+# - Menú de muerte (MM): con mundo.tscn completo, al llegar la vida a 0 se ve el Game Over
+#   y no PanelDerrota; R reinicia una sola vez; SALIR vuelve al menú principal.
 #
 # Los scripts se cargan con load() y no con preload(): si mundo.gd no compila, preload
 # rompería todo el runner antes de empezar; así la prueba de integridad lo reporta.
@@ -55,6 +57,9 @@ func _run() -> void:
 		mundo.queue_free()
 	else:
 		push_error("Se saltan las pruebas #1 y #3: mundo.gd no carga.")
+
+	if mundo_gd_ok:
+		await _probar_menu_muerte()
 
 	print("QA: %d PASAN, %d FALLAN" % [_pasan, _fallos.size()])
 	quit(0 if _fallos.is_empty() else 1)
@@ -193,3 +198,72 @@ func _probar_paquete_nunca_dentro_de_vehiculo(mundo) -> void:
 	tramo_0.free()
 	tramo_1.free()
 	mundo.obstaculos_rect.clear()
+
+# --- Menú de muerte (scripts/ui/menu_muerte.gd, creado por CheckpointController) ---
+
+var _cambios_de_escena := 0
+
+func _contar_cambio_de_escena() -> void:
+	_cambios_de_escena += 1
+
+func _tecla(codigo: Key) -> InputEventKey:
+	var evento := InputEventKey.new()
+	evento.keycode = codigo
+	evento.pressed = true
+	return evento
+
+# Carga mundo.tscn completo como escena actual y espera a que el menú (agregado diferido)
+# esté en el árbol.
+func _cargar_mundo_completo() -> Node:
+	var mundo = load(RUTA_MUNDO_TSCN).instantiate()
+	root.add_child(mundo)
+	current_scene = mundo
+	await process_frame
+	await process_frame
+	return mundo
+
+func _probar_menu_muerte() -> void:
+	var mundo = await _cargar_mundo_completo()
+	var menu = mundo.get_node_or_null("MenuMuerte")
+	var panel_derrota = mundo.get_node("HUD/PanelDerrota")
+	_assert("MM CheckpointController crea el menú de muerte (oculto al empezar)", menu != null and not menu.visible)
+	if menu == null:
+		mundo.queue_free()
+		return
+
+	mundo.get_node("Jugador(Amado Neftali)").recibir_dano(1000)
+	await process_frame
+	await process_frame
+	_assert("MM vida en 0 muestra el menú de muerte", menu.visible)
+	_assert("MM PanelDerrota queda escondido, no borrado", panel_derrota != null and not panel_derrota.visible)
+	_assert("MM la derrota deja el juego en pausa", paused)
+
+	root.push_input(_tecla(KEY_F3))
+	await process_frame
+	_assert("MM F3 no abre el panel de árboles debajo del Game Over", not mundo.get_node("HUD/PanelArboles").visible)
+
+	# Solo teclas R (dos en el mismo frame), sin tocar el botón viejo: la escena se recarga
+	# una sola vez. push_input recorre la cadena real: _input del menú y luego
+	# _unhandled_input de CheckpointController.
+	scene_changed.connect(_contar_cambio_de_escena)
+	root.push_input(_tecla(KEY_R))
+	root.push_input(_tecla(KEY_R))
+	for i in range(6):
+		await process_frame
+	scene_changed.disconnect(_contar_cambio_de_escena)
+	_assert("MM R reinicia la partida al morir", current_scene != null and current_scene != mundo)
+	_assert("MM R reinicia una sola vez (%d cambios de escena)" % _cambios_de_escena, _cambios_de_escena == 1)
+	_assert("MM tras reiniciar no hay pausa ni Game Over", not paused
+		and current_scene.get_node_or_null("MenuMuerte") != null
+		and not current_scene.get_node("MenuMuerte").visible)
+
+	# SALIR: transición pixelada (0.38 s) y luego menu_principal.tscn.
+	var nuevo = current_scene
+	await process_frame
+	nuevo.get_node("Jugador(Amado Neftali)").recibir_dano(1000)
+	var menu_nuevo = nuevo.get_node("MenuMuerte")
+	menu_nuevo._activar_boton_salir() # sin esperar la animación de entrada
+	menu_nuevo._boton_salir.pressed.emit()
+	await create_timer(0.8, true).timeout
+	_assert("MM SALIR vuelve al menú principal sin pausa", current_scene != null
+		and current_scene.scene_file_path == "res://menu_principal.tscn" and not paused)

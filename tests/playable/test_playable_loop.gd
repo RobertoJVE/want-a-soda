@@ -155,7 +155,11 @@ func _run() -> void:
 
 	jugador.recibir_dano(100)
 	_assert("vida llega a cero una sola vez", jugador.derrotado and jugador.vida == 0)
-	_assert("derrota pausa el mundo y muestra panel", paused and hud.get_node("PanelDerrota").visible)
+	# Desde que CheckpointController crea el menú de muerte, este reemplaza a PanelDerrota
+	# (que sigue en el HUD, escondido; el botón Reintentar todavía reinicia).
+	var menu_muerte = mundo.get_node_or_null("MenuMuerte")
+	_assert("derrota pausa el mundo y muestra el menú de muerte", paused
+		and menu_muerte != null and menu_muerte.visible and not hud.get_node("PanelDerrota").visible)
 	_assert("escopeta se detiene", jugador.get_node("TimerEscopeta").is_stopped())
 	_assert("HUD de vida refleja derrota", hud.get_node("TextoVida").text == "Vida: 0/100")
 	jugador.recibir_dano(1)

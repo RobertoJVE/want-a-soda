@@ -25,12 +25,6 @@ func _ready() -> void:
 	_crear_transicion_pixelada()
 	_vincular_jugador()
 
-func _input(event: InputEvent) -> void:
-	if not _ya_mostrado:
-		return
-	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
-		get_viewport().set_input_as_handled()
-
 func _process(_delta: float) -> void:
 	if _ya_mostrado:
 		return
@@ -210,6 +204,9 @@ void fragment() {
 	_raiz.add_child(_capa_pixel)
 
 func _ocultar_ui_derrota_anterior() -> void:
+	# Se llama también diferido: si en ese frame se reinició la escena, ya no hay árbol.
+	if not is_inside_tree():
+		return
 	var escena: Node = get_tree().current_scene
 	if escena == null:
 		return
