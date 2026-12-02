@@ -103,7 +103,10 @@ func _run() -> void:
 	bolito_real._physics_process(0.016)
 	var enemigos_antes := get_nodes_in_group("enemigo").size()
 	var pausa_antes: bool = paused
+	var texto_controles = mundo.get_node("HUD/TextoControles")
+	var controles_antes: String = texto_controles.text
 	panel._abrir()
+	_assert("T29 HUD inferior avisa la pausa de F3", texto_controles.text.contains("PAUSA"))
 	_assert("T29 panel F3 muestra modelos vivos", panel.visible and panel.get_node("Scroll/VBox/Arbol").text.contains("altura %d" % esperado["altura"]))
 	_assert("T29 F3 pausa la partida", paused)
 	var scroll = panel.get_node("Scroll")
@@ -130,6 +133,7 @@ func _run() -> void:
 	_assert("T29 P con F3 abierto no reanuda", paused and panel.visible and panel.get_node("Scroll/VBox/Estado").text.contains("Cierra F3 para reanudar"))
 	panel._cerrar()
 	_assert("T29 cerrar F3 restaura la pausa previa", paused == pausa_antes and not panel.visible)
+	_assert("T29 cerrar F3 devuelve el texto del HUD inferior", texto_controles.text == controles_antes)
 	bolito_real.free()
 	_assert("T03 runtime raíz", misiones.arbol.raiz.completada and misiones.progreso["bajas"] == 0)
 	_assert("T16 token viejo", misiones.registrar_hecho("bajas", 999, -1)["code"] == "STALE_RUN")
