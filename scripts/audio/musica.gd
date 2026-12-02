@@ -7,6 +7,8 @@ extends Node
 ## - Happy Hour la toca a x1.25.
 ## Detecta la escena actual por su ruta, así no hace falta modificar las escenas del juego.
 ## N silencia o vuelve a activar la música. Con el juego en pausa baja el volumen.
+## La música va por su propio bus ("Musica"): el menú de pausa ajusta su volumen
+## aparte del volumen general (Master).
 
 const MUSICA_MENU := "res://assets/audio/musica/menu_principal.mp3"
 const MUSICA_PARTIDA := "res://assets/audio/musica/partida.mp3"
@@ -17,6 +19,7 @@ const ESCENAS_PARTIDA := {
 	"res://happy_hour.tscn": 1.25,
 }
 
+const BUS_MUSICA := "Musica"
 const VOLUMEN_DB := -6.0
 const VOLUMEN_PAUSA_DB := -16.0
 const SILENCIO_DB := -60.0
@@ -41,14 +44,30 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
+	_crear_bus_musica()
 	_reproductor = _crear_reproductor("MusicaA")
 	_saliente = _crear_reproductor("MusicaB")
+
+func _crear_bus_musica() -> void:
+	if AudioServer.get_bus_index(BUS_MUSICA) >= 0:
+		return
+	AudioServer.add_bus()
+	var indice := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(indice, BUS_MUSICA)
+	AudioServer.set_bus_send(indice, "Master")
+
+## Volumen de un bus en escala 0.0–1.0 (lineal). 0 equivale a silencio.
+static func establecer_volumen_bus(nombre_bus: String, lineal: float) -> void:
+	var indice := AudioServer.get_bus_index(nombre_bus)
+	if indice >= 0:
+		AudioServer.set_bus_volume_db(indice, -80.0 if lineal <= 0.001 else linear_to_db(clampf(lineal, 0.0, 1.0)))
 
 func _crear_reproductor(nombre: String) -> AudioStreamPlayer:
 	var r := AudioStreamPlayer.new()
 	r.name = nombre
 	r.volume_db = SILENCIO_DB
 	r.process_mode = Node.PROCESS_MODE_ALWAYS
+	r.bus = BUS_MUSICA
 	add_child(r)
 	return r
 
@@ -93,9 +112,18 @@ func detener() -> void:
 	_fade_salida(_reproductor)
 	pista_actual = ""
 
+signal silencio_cambiado(silenciada: bool)
+
 func alternar_silencio() -> void:
-	silenciada = not silenciada
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), silenciada)
+	establecer_silencio(not silenciada)
+
+## Silencia solo la música (el volumen general no cambia).
+func establecer_silencio(valor: bool) -> void:
+	silenciada = valor
+	var indice := AudioServer.get_bus_index(BUS_MUSICA)
+	if indice >= 0:
+		AudioServer.set_bus_mute(indice, silenciada)
+	silencio_cambiado.emit(silenciada)
 
 func _cambiar_a(ruta: String, inicio_s: float, velocidad: float) -> void:
 	var stream := _cargar(ruta)
