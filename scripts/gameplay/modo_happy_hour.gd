@@ -1,0 +1,340 @@
+class_name ModoHappyHour
+extends Node
+
+## Modo Happy Hour: partida de 1 minuto, más rápida y más intensa.
+## Vive en su propia escena (happy_hour.tscn hereda de mundo.tscn) y solo
+## ajusta valores de los nodos existentes, sin modificar sus scripts.
+
+signal happy_hour_terminado(puntaje: int, motivo: String)
+
+const RUTA_RECORD := "user://happy_hour.cfg"
+
+@export var duracion_s: float = 60.0
+@export var mult_velocidad_jugador: float = 1.5
+@export var mult_dano_jugador: float = 2.0
+@export var mult_recarga_jugador: float = 0.6
+@export var mult_dano_enemigos: float = 2.0
+@export var mult_velocidad_enemigos: float = 1.15
+@export var segundos_entre_oleadas: float = 2.5
+
+const PUNTOS_BAJA := 10
+const PUNTOS_MONEDA := 5
+const PUNTOS_CAJA := 50
+const VENTANA_COMBO_S := 2.0
+const BAJAS_POR_NIVEL_COMBO := 5
+const MULT_COMBO_MAXIMO := 3.0
+
+var tiempo_restante: float
+var puntaje := 0
+var bajas := 0
+var monedas := 0
+var cajas := 0
+var racha := 0
+var record := 0
+var terminado := false
+
+var _tiempo_desde_baja := 999.0
+var _vida_anterior := -1
+var _cajas_vistas := 0
+var _puntaje_mostrado := 0.0
+var _oleada := 0
+
+var _jugador: Node = null
+var _generador: Node = null
+var _mundo: Node = null
+
+var _capa: CanvasLayer
+var _label_reloj: Label
+var _label_puntaje: Label
+var _label_combo: Label
+var _label_record: Label
+var _panel_final: ColorRect
+var _label_final: Label
+
+func _ready() -> void:
+	tiempo_restante = duracion_s
+	record = _cargar_record()
+	_mundo = get_parent()
+	_jugador = _mundo.get_node_or_null("Jugador(Amado Neftali)")
+	_generador = _mundo.get_node_or_null("GeneradorEnemigos")
+	_crear_hud()
+	# Los hermanos ya están listos; aplicamos los ajustes al final del frame
+	# para no competir con sus _ready().
+	call_deferred("_aplicar_reglas")
+
+func _aplicar_reglas() -> void:
+	if _jugador != null:
+		_jugador.speed *= mult_velocidad_jugador
+		_jugador.dano_escopeta = int(round(_jugador.dano_escopeta * mult_dano_jugador))
+		_jugador.recarga_escopeta = maxf(0.5, _jugador.recarga_escopeta * mult_recarga_jugador)
+		var timer_escopeta = _jugador.get_node_or_null("TimerEscopeta")
+		if timer_escopeta != null:
+			timer_escopeta.wait_time = _jugador.recarga_escopeta
+		_vida_anterior = _jugador.vida
+		if _jugador.has_signal("murio"):
+			_jugador.murio.connect(_on_jugador_murio)
+		if _jugador.has_method("actualizar_hud_build"):
+			_jugador.actualizar_hud_build()
+		if _mundo != null and "estado" in _mundo and _mundo.estado != null and _jugador.has_method("obtener_build"):
+			_mundo.estado.jugador["build"] = _jugador.obtener_build()
+	var taser = _mundo.get_node_or_null("TaserRecursivo")
+	if taser != null and "dano" in taser:
+		taser.dano = int(round(taser.dano * mult_dano_jugador))
+	if _generador != null:
+		# Las oleadas las programa Happy Hour: no esperamos a que mueran todos.
+		_generador.modo_continuo = false
+		_generador.enemigo_creado.connect(_on_enemigo_creado)
+		for enemigo in get_tree().get_nodes_in_group("enemigo"):
+			_on_enemigo_creado(enemigo)
+		_programar_oleada()
+
+func _process(delta: float) -> void:
+	if terminado:
+		# Si alguien quita la pausa (P) con la partida cerrada, se vuelve a pausar.
+		get_tree().paused = true
+		return
+	tiempo_restante = maxf(0.0, tiempo_restante - delta)
+	_tiempo_desde_baja += delta
+	if racha > 0 and _tiempo_desde_baja > VENTANA_COMBO_S:
+		racha = 0
+	_revisar_dano_recibido()
+	_revisar_cajas()
+	if _generador != null and _generador.pendientes() == 0 \
+			and _generador.obtener_tiempo_s() >= segundos_entre_oleadas:
+		_programar_oleada()
+	_actualizar_hud(delta)
+	if tiempo_restante <= 0.0:
+		_terminar("¡Se acabó el Happy Hour!")
+
+# --- Oleadas: más enemigos, más seguido, sin esperar a limpiar la pantalla ---
+func _programar_oleada() -> void:
+	_oleada += 1
+	var cantidad := mini(2 + floori(_oleada / 2.0), 6)
+	var eventos: Array[Dictionary] = []
+	for i in range(6):
+		var evento := {
+			"id": "HH%02d-%02d" % [_oleada, i + 1],
+			"sequence": i + 1,
+			"time_s": float(i) * 0.4,
+			"type": "warning_spawn" if i == 0 else "spawn",
+			"count": cantidad,
+			"angle": float(i) * TAU / 6.0 + float(_oleada) * 0.37,
+		}
+		if i == 0:
+			evento["message"] = "¡Happy Hour! Oleada %d" % _oleada
+		eventos.append(evento)
+	_generador.numero_oleada = _oleada
+	_generador.programar_eventos(eventos)
+
+func _on_enemigo_creado(enemigo: Node) -> void:
+	if enemigo == null or enemigo.has_meta("happy_hour"):
+		return
+	enemigo.set_meta("happy_hour", true)
+	if "dano" in enemigo:
+		enemigo.dano = int(round(enemigo.dano * mult_dano_enemigos))
+	if "speed" in enemigo:
+		enemigo.speed *= mult_velocidad_enemigos
+	if enemigo.has_signal("muerte_real"):
+		enemigo.muerte_real.connect(_on_enemigo_muerto.bind(enemigo))
+	if enemigo.has_signal("moneda_creada"):
+		enemigo.moneda_creada.connect(_on_moneda_creada)
+
+# --- Puntaje ---
+func _on_enemigo_muerto(_id: int, enemigo: Node) -> void:
+	if terminado:
+		return
+	bajas += 1
+	racha += 1
+	_tiempo_desde_baja = 0.0
+	var puntos := _sumar(PUNTOS_BAJA)
+	if is_instance_valid(enemigo):
+		_texto_flotante(enemigo.global_position, "+%d" % puntos, Color(1.0, 0.85, 0.2))
+
+func _on_moneda_creada(moneda: Node) -> void:
+	if moneda.has_signal("moneda_recogida"):
+		moneda.moneda_recogida.connect(_on_moneda_recogida.bind(moneda))
+
+func _on_moneda_recogida(_id: int, moneda: Node) -> void:
+	if terminado:
+		return
+	monedas += 1
+	var puntos := _sumar(PUNTOS_MONEDA)
+	if is_instance_valid(moneda):
+		_texto_flotante(moneda.global_position, "+%d" % puntos, Color(0.5, 1.0, 0.5))
+
+func _revisar_cajas() -> void:
+	if _mundo == null or not "cigarros_recogidos" in _mundo:
+		return
+	var actuales: int = _mundo.cigarros_recogidos
+	while _cajas_vistas < actuales:
+		_cajas_vistas += 1
+		cajas += 1
+		var puntos := _sumar(PUNTOS_CAJA)
+		if _jugador != null:
+			_texto_flotante(_jugador.global_position + Vector2(0, -60), "CAJA +%d" % puntos, Color(1.0, 0.4, 0.4))
+
+func _revisar_dano_recibido() -> void:
+	if _jugador == null:
+		return
+	if _vida_anterior >= 0 and _jugador.vida < _vida_anterior:
+		racha = 0 # Recibir daño rompe el combo.
+	_vida_anterior = _jugador.vida
+
+func multiplicador_combo() -> float:
+	return minf(1.0 + 0.5 * float(floori(float(racha) / BAJAS_POR_NIVEL_COMBO)), MULT_COMBO_MAXIMO)
+
+func _sumar(base: int) -> int:
+	var puntos := int(round(base * multiplicador_combo()))
+	puntaje += puntos
+	_pulso(_label_puntaje, 1.35)
+	return puntos
+
+# --- Final de la partida ---
+func _on_jugador_murio() -> void:
+	_terminar("Te tumbaron antes de tiempo")
+
+func _terminar(motivo: String) -> void:
+	if terminado:
+		return
+	terminado = true
+	var es_record := puntaje > record
+	if es_record:
+		record = puntaje
+		_guardar_record(record)
+	var derrota = _mundo.get_node_or_null("HUD/PanelDerrota")
+	if derrota != null:
+		derrota.hide()
+	get_tree().paused = true
+	_label_final.text = "%s\n\nPUNTAJE: %d%s\n\nBajas: %d   Monedas: %d   Cajas: %d\nRécord: %d\n\nR — jugar otra vez" % [
+		motivo, puntaje, "   ¡NUEVO RÉCORD!" if es_record else "",
+		bajas, monedas, cajas, record,
+	]
+	_panel_final.show()
+	_actualizar_hud(0.0)
+	happy_hour_terminado.emit(puntaje, motivo)
+
+func _cargar_record() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(RUTA_RECORD) != OK:
+		return 0
+	return int(cfg.get_value("happy_hour", "record", 0))
+
+func _guardar_record(valor: int) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("happy_hour", "record", valor)
+	cfg.save(RUTA_RECORD)
+
+# --- HUD ---
+func _crear_hud() -> void:
+	_capa = CanvasLayer.new()
+	_capa.layer = 100
+	_capa.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_capa)
+
+	_label_reloj = _crear_label(52, Color(1, 1, 1))
+	_label_reloj.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_label_reloj.offset_left = -160
+	_label_reloj.offset_right = 160
+	_label_reloj.offset_top = 84
+	_label_reloj.offset_bottom = 150
+	_label_reloj.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_label_puntaje = _crear_label(44, Color(1.0, 0.85, 0.2))
+	_label_puntaje.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_label_puntaje.offset_left = -420
+	_label_puntaje.offset_right = -16
+	_label_puntaje.offset_top = 44
+	_label_puntaje.offset_bottom = 104
+	_label_puntaje.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	_label_combo = _crear_label(28, Color(1.0, 0.45, 0.9))
+	_label_combo.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_label_combo.offset_left = -420
+	_label_combo.offset_right = -16
+	_label_combo.offset_top = 104
+	_label_combo.offset_bottom = 144
+	_label_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	_label_record = _crear_label(18, Color(0.85, 0.85, 0.85))
+	_label_record.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_label_record.offset_left = -420
+	_label_record.offset_right = -16
+	_label_record.offset_top = 144
+	_label_record.offset_bottom = 170
+	_label_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	var titulo := _crear_label(22, Color(1.0, 0.6, 0.2))
+	titulo.text = "🍺 HAPPY HOUR"
+	titulo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	titulo.offset_left = -160
+	titulo.offset_right = 160
+	titulo.offset_top = 146
+	titulo.offset_bottom = 174
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_panel_final = ColorRect.new()
+	_panel_final.color = Color(0.05, 0.02, 0.1, 0.85)
+	_panel_final.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel_final.hide()
+	_capa.add_child(_panel_final)
+	_label_final = _crear_label(30, Color(1, 1, 1), _panel_final)
+	_label_final.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_label_final.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label_final.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	_actualizar_hud(0.0)
+
+func _crear_label(tamano: int, color: Color, padre: Node = null) -> Label:
+	var label := Label.new()
+	var ajustes := LabelSettings.new()
+	ajustes.font_size = tamano
+	ajustes.font_color = color
+	ajustes.outline_size = maxi(4, floori(tamano / 6.0))
+	ajustes.outline_color = Color(0, 0, 0)
+	label.label_settings = ajustes
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(padre if padre != null else _capa).add_child(label)
+	return label
+
+func _actualizar_hud(delta: float) -> void:
+	# El número sube rápido hasta el puntaje real: se siente "en vivo".
+	_puntaje_mostrado = move_toward(_puntaje_mostrado, float(puntaje), maxf(delta * 600.0, 1.0) if delta > 0.0 else 1e9)
+	_label_puntaje.text = "%d pts" % int(_puntaje_mostrado)
+	var segundos := int(ceil(tiempo_restante))
+	_label_reloj.text = "0:%02d" % segundos if segundos < 60 else "%d:%02d" % [floori(segundos / 60.0), segundos % 60]
+	var urgente := tiempo_restante <= 10.0
+	_label_reloj.label_settings.font_color = Color(1.0, 0.25, 0.25) if urgente else Color(1, 1, 1)
+	if urgente and not terminado:
+		var latido := 1.0 + 0.12 * absf(sin(tiempo_restante * PI * 2.0))
+		_label_reloj.pivot_offset = _label_reloj.size / 2.0
+		_label_reloj.scale = Vector2(latido, latido)
+	var mult := multiplicador_combo()
+	_label_combo.text = "COMBO x%.1f  (%d)" % [mult, racha] if mult > 1.0 else ("Racha: %d" % racha if racha > 0 else "")
+	_label_record.text = "Récord: %d" % record
+
+func _pulso(control: Control, escala: float) -> void:
+	if control == null:
+		return
+	control.pivot_offset = control.size / 2.0
+	control.scale = Vector2(escala, escala)
+	var tween := control.create_tween()
+	tween.tween_property(control, "scale", Vector2.ONE, 0.18)
+
+func _texto_flotante(posicion: Vector2, texto: String, color: Color) -> void:
+	if _mundo == null or not is_inside_tree():
+		return
+	var label := Label.new()
+	var ajustes := LabelSettings.new()
+	ajustes.font_size = 26
+	ajustes.font_color = color
+	ajustes.outline_size = 5
+	ajustes.outline_color = Color(0, 0, 0)
+	label.label_settings = ajustes
+	label.text = texto
+	label.z_index = 50
+	label.position = posicion + Vector2(-20, -40)
+	_mundo.call_deferred("add_child", label)
+	var tween := label.create_tween()
+	tween.tween_property(label, "position:y", label.position.y - 50.0, 0.7)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.7)
+	tween.tween_callback(label.queue_free)
