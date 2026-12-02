@@ -6,7 +6,10 @@ const DURACION_AVISO := 2.5
 # el aviso se esconde al morir y no se muestra durante la derrota.
 const CAPA_AVISO := 50
 
+const AVISO_JEFES_NO_DISPONIBLES := "Jefes todavía no disponibles"
+
 var _derrota_activa := false
+var _fase_jefes_iniciada := false
 var _texto_aviso: Label
 var _timer_aviso: Timer
 
@@ -42,6 +45,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		_actualizar_estado("PAUSA" if get_tree().paused else "EN JUEGO")
 	elif event.keycode == KEY_R:
 		reiniciar_partida()
+	elif event.keycode == KEY_B:
+		intentar_fase_jefes()
+
+# Atajo de demo (B): salta a la fase de jefes. Funciona antes y después de que existan los
+# jefes: busca iniciar_fase_jefes() en GeneradorEnemigos y, si no está, en el primer nodo
+# del grupo "fase_jefes"; sin ninguna, solo avisa. No actúa en Happy Hour, con la derrota
+# activa, con el juego en pausa (P, F3, K, menú de pausa) ni con el menú de nivel abierto,
+# y solo se puede usar una vez por partida.
+func intentar_fase_jefes() -> bool:
+	if _fase_jefes_iniciada or _derrota_activa or get_tree().paused:
+		return false
+	var mundo = get_parent()
+	if mundo == null or mundo.has_node("HappyHour"):
+		return false
+	var menu_nivel = mundo.get_node_or_null("MenuNivel")
+	if menu_nivel != null and menu_nivel.visible:
+		return false
+	var fase = _buscar_fase_jefes(mundo)
+	if fase == null:
+		mostrar_aviso(AVISO_JEFES_NO_DISPONIBLES)
+		return false
+	_fase_jefes_iniciada = true
+	fase.iniciar_fase_jefes()
+	return true
+
+func _buscar_fase_jefes(mundo: Node) -> Node:
+	var generador = mundo.get_node_or_null("GeneradorEnemigos")
+	if generador != null and generador.has_method("iniciar_fase_jefes"):
+		return generador
+	var nodo = get_tree().get_first_node_in_group("fase_jefes")
+	if nodo != null and nodo.has_method("iniciar_fase_jefes"):
+		return nodo
+	return null
 
 func establecer_pausa_mejora(activa: bool) -> void:
 	if _derrota_activa:
