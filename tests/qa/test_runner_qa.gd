@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/datos_prueba.gd"
 
 # Pruebas de QA del mundo:
 # - Integridad (INT): mundo.tscn usa mundo.gd, los nodos que usan los demás existen y no
@@ -33,6 +33,7 @@ var _fallos: Array[String] = []
 var _pasan := 0
 
 func _init() -> void:
+	aislar()
 	create_timer(TIMEOUT_SEGUNDOS, true).timeout.connect(func():
 		push_error("FAIL: el runner de QA no terminó en %d s" % int(TIMEOUT_SEGUNDOS))
 		quit(1))
