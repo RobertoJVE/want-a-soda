@@ -65,20 +65,63 @@ func _cargar_obstaculos_del_mapa() -> void:
 		var rect := Rect2(col.global_position - tamano / 2.0, tamano)
 		obstaculos_rect.append(rect)
 
+const MARGEN_PAQUETE := 55.0
+## Tope de columnas (de PASO_CELDA px) que revisa la búsqueda de respaldo.
+const MAX_COLUMNAS_BUSQUEDA := 60
+
+func _es_punto_libre(punto: Vector2, margen: float) -> bool:
+	for rect in obstaculos_rect:
+		if rect.grow(margen).has_point(punto):
+			return false
+	return true
+
+# Rango X de los tramos que MapaHorizontal tiene cargados. Fuera de él todavía no se
+# conocen los vehículos (se crean al cargar el tramo), así que el paquete no va ahí.
+# Sin mapa (por ejemplo en pruebas) no hay límite.
+func _rango_x_cargado() -> Vector2:
+	var mapa = get_node_or_null("MapaHorizontal")
+	if mapa == null or not "_tramos" in mapa or mapa._tramos.is_empty():
+		return Vector2(-INF, INF)
+	var indices: Array = mapa._tramos.keys()
+	return Vector2(float(indices.min()) * mapa.ANCHO, float(indices.max() + 1) * mapa.ANCHO)
+
+func _es_lugar_para_paquete(punto: Vector2, margen: float, rango_x: Vector2) -> bool:
+	return punto.x >= rango_x.x and punto.x < rango_x.y and _es_punto_libre(punto, margen)
+
 func _buscar_posicion_libre(x_objetivo: float, y_preferida: float) -> Vector2:
-	var candidato := Vector2(x_objetivo, clampf(y_preferida, CALLE_Y_MIN + 40.0, CALLE_Y_MAX - 40.0))
+	var y_min := CALLE_Y_MIN + 40.0
+	var y_max := CALLE_Y_MAX - 40.0
+	var rango_x := _rango_x_cargado()
+	var candidato := Vector2(x_objetivo, clampf(y_preferida, y_min, y_max))
 	for intento in range(15):
-		var choca := false
-		for rect in obstaculos_rect:
-			if rect.grow(55.0).has_point(candidato):
-				choca = true
-				break
-		if not choca:
+		if _es_lugar_para_paquete(candidato, MARGEN_PAQUETE, rango_x):
 			return candidato
-		candidato.y = randf_range(CALLE_Y_MIN + 40.0, CALLE_Y_MAX - 40.0)
+		candidato.y = randf_range(y_min, y_max)
 		if intento > 7:
 			candidato.x += 75.0
-	return candidato
+	# Respaldo determinista: el azar no encontró lugar. Se recorre la calle en una
+	# cuadrícula, solo dentro de los tramos cargados y con un tope de columnas: primero
+	# hacia adelante y luego hacia atrás desde el objetivo, con el margen normal y, si no
+	# alcanza, solo fuera de los vehículos (margen 0).
+	for margen: float in [MARGEN_PAQUETE, 0.0]:
+		for sentido: float in [1.0, -1.0]:
+			for columna in range(MAX_COLUMNAS_BUSQUEDA):
+				var x: float = x_objetivo + sentido * float(columna) * PASO_CELDA
+				if (sentido > 0.0 and x >= rango_x.y) or (sentido < 0.0 and x < rango_x.x):
+					break # ya salió del rango cargado en este sentido
+				if x < rango_x.x or x >= rango_x.y:
+					continue # todavía no entra al rango cargado
+				var y := y_min
+				while y <= y_max:
+					var punto := Vector2(x, y)
+					if _es_lugar_para_paquete(punto, margen, rango_x):
+						return punto
+					y += PASO_CELDA
+	# Caso extremo (toda la calle cargada tapada): justo después del último tramo cargado
+	# todavía no hay vehículos, así que es el único punto que no cae dentro de uno.
+	push_warning("Sin lugar libre para el paquete en los tramos cargados; se coloca al final del tramo.")
+	var x_seguro := rango_x.y if is_finite(rango_x.y) else x_objetivo + float(MAX_COLUMNAS_BUSQUEDA) * PASO_CELDA
+	return Vector2(x_seguro, clampf(y_preferida, y_min, y_max))
 
 func _crear_hud_alerta() -> void:
 	var capa_hud = CanvasLayer.new()
@@ -221,14 +264,19 @@ func _actualizar_ruta_tactica(pos_amado: Vector2) -> void:
 			var bolitos_cerca := 0
 
 			if id != id_inicio:
-				if pos_celda.y < CALLE_Y_MIN or pos_celda.y > CALLE_Y_MAX:
-					es_peligrosa = true
+				# La celda del paquete no se bloquea por la calle ni por vehículos: el paquete
+				# ya se colocó libre (_buscar_posicion_libre), pero el centro de su celda puede
+				# caer cerca de un carro y daba un "CAMINO BLOQUEADO" falso. Los bolitos sí la
+				# bloquean: es la mecánica de la alerta (eliminarlos libera el camino).
+				if id != id_destino:
+					if pos_celda.y < CALLE_Y_MIN or pos_celda.y > CALLE_Y_MAX:
+						es_peligrosa = true
 
-				if not es_peligrosa:
-					for rect in obstaculos_rect:
-						if rect.grow(24.0).has_point(pos_celda):
-							es_peligrosa = true
-							break
+					if not es_peligrosa:
+						for rect in obstaculos_rect:
+							if rect.grow(24.0).has_point(pos_celda):
+								es_peligrosa = true
+								break
 
 				if not es_peligrosa:
 					for enemigo in enemigos:
