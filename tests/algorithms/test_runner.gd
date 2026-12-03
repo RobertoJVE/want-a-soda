@@ -5,6 +5,8 @@ extends SceneTree
 ## Salida: 0 si todo pasa, 1 si alguna prueba falla.
 ## Uso desde consola: godot --headless --script tests/algorithms/test_runner.gd
 
+const C03DataCatalogTestScript = preload("res://tests/systems/c03_data_catalog_test.gd")
+
 var _passed: int = 0
 var _failed: int = 0
 
@@ -16,6 +18,7 @@ func _init():
 
 	_run_suite_spawn_queue()
 	_run_suite_action_history_stack()
+	_run_suite_c03_data_catalog()
 
 	_report_final()
 
@@ -100,6 +103,19 @@ func _run_suite_action_history_stack() -> void:
 	# T09: Clear
 	s.clear()
 	_assert("T09 Clear: is_empty=true tras clear",           s.is_empty())
+	print("")
+
+# ─────────────────────────────────────────────
+# SUITE 3: C03 DataCatalog
+# ─────────────────────────────────────────────
+func _run_suite_c03_data_catalog() -> void:
+	print("C03 DataCatalog")
+	var failures: Array = C03DataCatalogTestScript.run_all()
+	if failures.is_empty():
+		_assert("C03: carga, índices y validación", true)
+	else:
+		for failure in failures:
+			_assert("C03: " + str(failure), false)
 	print("")
 
 # ─────────────────────────────────────────────
