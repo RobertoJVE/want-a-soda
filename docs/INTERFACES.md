@@ -4,15 +4,15 @@
 
 ## Convenciones
 
-Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/XP en enteros no negativos, IDs de catálogo en `StringName`, ID de ejecución en `int` monotónico por partida. `run_id` identifica una partida y acompaña eventos globales. Ninguna señal transfiere propiedad de un Node que va a liberarse.
+Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/XP en enteros no negativos e IDs de catálogo en `StringName`. `run_id` es un `String` con formato `run-<seed>-<sesión>-<contador>`; los IDs monotónicos enteros corresponden a instancias como `enemy_instance_id` y `pickup_id`. `run_id` identifica una partida y acompaña eventos globales. Ninguna señal transfiere propiedad de un Node que va a liberarse.
 
-`OpResult = {ok: bool, code: StringName, message: String, value: Variant}`. Códigos: `OK`, `INVALID_ARGUMENT`, `UNKNOWN_ID`, `CAPACITY_REACHED`, `ALREADY_OWNED`, `MAX_LEVEL`, `INVALID_STATE`, `STALE_OFFER`, `EMPTY`, `INVALID_DATA`, `IO_ERROR`. Fallar deja el estado igual. Las consultas no cambian datos. Los getters de inventario/estado devuelven copias de lectura.
+`OpResult = {ok: bool, code: StringName, message: String, value: Variant}`. C02 lo representa con la clase `scripts/core/op_result.gd`; conserva esos cuatro campos. Códigos: `OK`, `INVALID_ARGUMENT`, `UNKNOWN_ID`, `CAPACITY_REACHED`, `ALREADY_OWNED`, `MAX_LEVEL`, `INVALID_STATE`, `STALE_OFFER`, `EMPTY`, `INVALID_DATA`, `IO_ERROR`. Fallar deja el estado igual. Las consultas no cambian datos. Los getters de inventario/estado devuelven copias de lectura.
 
 ## APIs de sistemas
 
 | Sistema / dueño | Entradas y métodos públicos | Salidas / reglas |
 |---|---|---|
-| GameManager / Carlos | `start_run(config, seed)`, `request_pause()`, `resume()`, `request_menu()`, `queue_terminal(reason)` | OpResult; solo una transición por cierre de frame; `get_run_view()` devuelve run_id/lifecycle/encounter/tiempo |
+| GameManager / Carlos | `finish_boot(catalog_valid)`, `start_run(config, seed)`, `complete_initialization()`, `request_pause()`, `resume()`, `request_menu()`, `restart_run(seed=-1)`, `queue_terminal(reason, source_run_id="")`, `begin_frame(delta_s)`, `close_frame()`, `advance_frame(delta_s)`, `notify_boss_spawned(kind, boss_instance_id, source_run_id="")`, `notify_boss_died(kind, boss_instance_id, source_run_id="")`, `notify_boss_despawned(kind, boss_instance_id, source_run_id="")`, `finalize_summary(summary)`, `get_run_view()` | Órdenes: OpResult; consulta: Dictionary copiado; `config` contiene `wave_id`, `map_id` y `balance_version`; BOOT solo abre MENU tras catálogo válido; cada frame se avanza una vez y se resuelve después de productores; `finalize_summary` valida RunSummary v1 completo y su contexto antes de emitir `run_finished` una vez; un fallo permite reintentar; la vista contiene run_id/lifecycle/encounter/tiempo/resultado |
 | DataCatalog / Carlos | `load_and_validate()`, `get_weapon(id)`, `get_passive(id)`, `get_enemy(id)`, `list_items_sorted()` | OpResult o definición opcional; IDs ausentes no crean objetos; carga inválida impide empezar |
 | HealthComponent / Guillermo | `apply_damage(amount, source_id)`, `heal(amount)`, `set_max_health(max)` | Daño aplicado/curación efectiva; una muerte; clamps `0..max`; muerto ignora daño/curación |
 | Player adaptador / Guillermo | `recibir_dano(amount)`, `ganar_xp(amount)` | Delegan temporalmente a Health/XP sin variables duplicadas |
@@ -38,6 +38,10 @@ Tiempo en segundos (`float` finito), distancia en píxeles (`float`), HP/daño/X
 | HUD/UI / Guillermo | `render(view)`, `show_offer(offer)` | Emite intención de usuario; no contiene fórmula XP ni cálculo de daño |
 
 ## EventBus y flujos
+
+**Fachada de C02:** los consumidores usan GameManager, nunca su `_run_state`. En las pseudofirmas anteriores, `catalog_valid:bool`, `config/summary:Dictionary`, `seed/boss_instance_id:int`, `reason/kind:StringName`, `source_run_id:String` y `delta_s:float`. `get_run_view() -> Dictionary`; las demás órdenes devuelven `OpResult`. `kind` admite `miniboss` y `final_boss`; el coordinador traduce el ID de catálogo `boss_cio` a `final_boss` (no son el mismo identificador). Los productores globales suministran el run_id capturado al crear el evento; el valor vacío solo es un atajo local para la partida actual.
+
+RunState es el colaborador interno de GameManager descrito en DD-023. Comparte las órdenes de lifecycle y notificaciones de jefe, pero no es otra API de consumo. Sus operaciones adicionales son `advance(delta_s:float) -> OpResult`, `resolve_frame() -> OpResult`, `mark_summary_ready() -> OpResult`, `get_boss_elapsed_s() -> float` y `get_summary_context() -> Dictionary`. `begin_frame`/`close_frame`/`advance_frame` y `finalize_summary` pertenecen a la fachada. Ambos constructores reciben `clock:RefCounted=null, catalog_ready:bool=false`; ese booleano lo inyecta el coordinador tras validar catálogo o un doble de prueba. RunState emite `state_changed`, que GameManager adapta a `run_state_changed`; también reemite `encounter_changed` y `terminal_resolved`. Esta última es una señal local de coordinación, no una señal adicional obligatoria del EventBus.
 
 Señales propuestas, con tipos conceptuales:
 
@@ -66,7 +70,7 @@ signal run_finished(run_id: String, result: StringName, summary: Dictionary)
 | xp_changed / levels_gained | XPSystem | HUD / LevelUpSystem | UI modificando el nivel |
 | inventory_changed | InventorySystem | GameRun coordina StatsResolver → WeaponController/Health → HUD | Cada arma leyendo/modificando la misma Resource |
 | player_died | HealthComponent | GameManager para resolución terminal | Reiniciar escena dentro del callback de colisión |
-| boss_spawned / boss_died | EnemySpawner / Enemy | GameManager, WorldState, HUD | Dos sistemas decidiendo victoria |
+| boss_spawned / boss_died | EnemySpawner / Enemy | GameManager, WorldState, HUD | Duplicar un spawn, reiniciar el plazo del CIO o dejar que una muerte tardía cambie el encuentro activo |
 | mission_completed | MissionSystem | UI/ProfileStore; MissionSystem ordena recompensa a un único servicio | Dos listeners entregando la misma curación |
 | run_finished | GameManager | Summary, ProfileStore, métricas | Guardar el mismo resultado desde UI y GameManager |
 
@@ -97,7 +101,15 @@ sequenceDiagram
  L->>L: Consumir una elección, siguiente o reanudar
 ```
 
-GameManager resuelve primero cualquier evento terminal del frame; si lo hay descarta aperturas de menú pendientes. No se emite `inventory_changed` antes de terminar validación. La revisión del inventario aumenta una vez por commit exitoso; una oferta registra la revisión con que fue generada. Si cambia antes de confirmar, se rechaza `STALE_OFFER` y se regenera sin consumir elección.
+GameManager recoge los eventos ya emitidos en el frame y resuelve como máximo un terminal al cerrarlo; muerte del jugador > plazo del CIO > victoria del CIO. Si hay terminal, descarta aperturas de menú pendientes. Un spawn/muerte de jefe lleva `run_id` e ID de instancia; se ignoran eventos de otra partida y un spawn repetido no reinicia el plazo. No se emite `inventory_changed` antes de terminar validación. La revisión del inventario aumenta una vez por commit exitoso; una oferta registra la revisión con que fue generada. Si cambia antes de confirmar, se rechaza `STALE_OFFER` y se regenera sin consumir elección.
+
+**Fases de C02:** en el árbol, GameManager avanza el reloj al inicio de `_process` (prioridad -1000) y programa el cierre mediante SceneTreeTimer de 0 s con conexión diferida, después de los callbacks directos de nodos y del lote de timers/tweens. Los hechos terminales se entregan directamente a `queue_terminal` (no usar CONNECT_DEFERRED para esos hechos). La señal local `GameManager.frame_closed(run_id, terminal_was_resolved)` se emite después de resolver y no se reenvía al EventBus: el coordinador descarta aperturas de mejoras si hubo terminal y solo las permite si el run_id sigue activo y el lifecycle sigue RUNNING. No mezclar el tick automático con `advance_frame`/`close_frame` manuales. Fuera del árbol, o con `_process` desactivado por el coordinador, usar `begin_frame(delta)` → todos los productores → `close_frame()`. `advance_frame(delta)` conserva el atajo de pruebas para eventos ya encolados. Reiniciar o volver al menú invalida cualquier cierre programado de la partida anterior.
+
+**Salida administrativa del mini jefe:** antes de registrar el CIO, el coordinador retira la instancia anterior y llama `notify_boss_despawned(miniboss, instance_id, run_id)`. Solo cierra ese encuentro: no emite muerte, no concede XP/bajas ni completa misión de matar. El aviso repetido es ignorado; no puede cancelar FINAL_BOSS. El reloj del CIO se inicializa antes de emitir `encounter_changed`.
+
+**Resumen:** `RunSummaryValidator` comprueba los campos obligatorios, tipos/rangos, build 5+5 sin IDs repetidos y payload primitivo de DATA_SCHEMA v1; seed, versión, duración y resultado deben coincidir con el contexto terminal. No sintetiza métricas faltantes. C03/C10 deben validar adicionalmente pertenencia/categoría y max_level concreto de los IDs del catálogo. Solo después de una validación satisfactoria se entra a SUMMARY y se publica una copia de `run_finished`. La finalización se marca antes de notificar SUMMARY: un listener que inicia otra partida no pierde el guard de esa nueva partida. `terminal_resolved` y `run_started` conservan el run_id de su transición, aunque un listener de lifecycle reinicie o vuelva a MENU durante la notificación; los receptores filtran hechos cuyo run_id ya no está activo.
+
+**Pruebas C02:** el runner central `tests/algorithms/test_runner.gd` conserva las suites de Javier, invoca `C02RunStateTest.run_all() -> Array` y espera la suite asíncrona `c02_frame_order_test.gd:run_all(tree:SceneTree) -> Array` para productores de nodos/timers. Comando: `godot --headless --path . --script tests/algorithms/test_runner.gd`. Las suites cubren prioridades en ambos órdenes y las seis permutaciones de tres terminales, timeout real frente a muerte del CIO, victoria válida, emisión única, resumen inválido/reintento y callbacks que cambian de run. Estado al preparar estos ajustes: escrito: sí / ejecutado: PENDIENTE; la revisión estática no certifica runtime.
 
 ## Transacción de build y Undo
 
